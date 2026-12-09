@@ -269,9 +269,17 @@ window.claude=(function(){
   async function remember(on){const k='k_'+ME.email;if(!on){ls(k,null);return}ls(k,b64(await crypto.subtle.exportKey('raw',KEY)))}
   async function recall(){const r=ls('k_'+ME.email);return r?crypto.subtle.importKey('raw',ub64(r),{name:'AES-GCM'},true,['encrypt','decrypt']):null}
   let unlock;const ready=new Promise(r=>unlock=r);
-  function opened(){$('gate').hidden=true;document.querySelector('.wrap').hidden=false;
+  const LOAD_HTML=($('gate')||{}).innerHTML||'';
+  async function opened(){
     try{const S=plain&&JSON.parse(JSON.parse(plain).json);if(S)codes=[...new Set([...(S.stocks||[]).map(x=>x.code)].filter(c=>/^\d{6}$/.test(c||'')))]}catch(e){}
-    unlock();refresh()}
+    const g=$('gate'),tip=t=>{const e=$('ldTip');if(e)e.textContent=t},sl=ms=>new Promise(r=>setTimeout(r,ms));
+    if(g&&LOAD_HTML){g.hidden=false;g.innerHTML=LOAD_HTML;g.style.cssText='position:fixed;inset:0;z-index:60'}
+    document.querySelector('.wrap').hidden=false;tip('오늘 브리핑을 불러오는 중이에요');
+    unlock();await Promise.race([refresh(),sl(12000)]);
+    try{const t0=Date.now();tip('AI 브리핑을 만드는 중이에요');await sl(1800);
+      while(Date.now()-t0<20000){const a=$('aiBrief');if(!a||(a.textContent.trim()&&!/만드는 중/.test(a.textContent)))break;await sl(400)}
+      if(window.__ttsPrep){tip('목소리를 준비하는 중이에요');await Promise.race([window.__ttsPrep(),sl(25000)])}}catch(e){}
+    g.hidden=true;g.style.cssText=''}
   // ---------- 시작 화면 ----------
   function gate(html){document.querySelector('.wrap').hidden=true;$('gate').hidden=false;$('gate').innerHTML='<div><div class="gbox"><div class="brand"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1fa36a"/><stop offset="1" stop-color="#0b4f33"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg1)"/><path d="M12 44h40" stroke="#fff" stroke-opacity=".25" stroke-width="2" stroke-linecap="round"/><polyline points="13,40 24,30 32,35 44,21 52,16" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="52" cy="16" r="4.5" fill="#ffd23f"/></svg><div><h2>하민&#39;s 주식비서</h2><div class="tag">내 주식을 한눈에 · 개장 브리핑까지</div></div></div>'+html+'</div><div class="gfoot">시세 · 네이버 금융 | 데이터는 기기에서 암호화돼요</div></div>'}
   const err=t=>{$('ge').textContent=t};
@@ -291,10 +299,14 @@ window.claude=(function(){
     $('gForgot').onclick=e=>{if(!armed){armed=true;e.target.textContent='한 번 더 누르면 데이터 초기화';err('PIN 없이는 기존 데이터를 열 수 없어요. 초기화하면 처음부터 다시 시작해요.');return}gNewPin(true)};
     $('gf').onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;
       try{KEY=await derive(f.a.value,ME.salt);plain=await unseal(ME.blob);await remember(f.r.checked);opened()}catch(x){b.disabled=false;err('PIN이 맞지 않아요.')}}}
-  async function logout(){try{if(TOKEN)await call('api_logout',TOKEN)}catch(e){}if(ME)ls('k_'+ME.email,null);ls('tok',null);location.reload()}
+  async function logout(){try{if(TOKEN)await call('api_logout',TOKEN)}catch(e){}if(ME)ls('k_'+ME.email,null);ls('tok',null);ls('me_cache',null);ls('poll_cache',null);location.reload()}
   async function start(){
     TOKEN=ls('tok');if(!TOKEN)return gLogin();
+    let quick=null;try{quick=JSON.parse(ls('me_cache')||'null')}catch(e){}
+    if(quick&&quick.status==='approved'&&quick.blob&&!ME){try{ME=quick;KEY=await recall();if(KEY){plain=await unseal(quick.blob);opened();
+      call('api_load',TOKEN).then(r=>{if(!r||r.status!=='approved'){ls('me_cache',null);location.reload();return}const ch=r.blob&&r.blob!==ME.blob;ME=r;try{ls('me_cache',JSON.stringify(r))}catch(e){}if(ch)location.reload()}).catch(e=>{if(e.code==='auth'){ls('me_cache',null);ls('tok',null);location.reload()}});return}}catch(e){}ME=null;KEY=null;plain=null}
     let r;try{r=await call('api_load',TOKEN)}catch(e){return gLogin(e.message)}
+    if(r.status==='approved'&&r.blob){try{ls('me_cache',JSON.stringify(r))}catch(e){}}
     if(r.status==='pending')return gPending(false);if(r.status==='blocked')return gPending(true);
     if(r.status!=='approved'){ls('tok',null);return gLogin('로그인이 만료됐어요. 다시 로그인해 주세요.')}
     ME=r;if(!r.blob)return gNewPin(false);
@@ -302,7 +314,8 @@ window.claude=(function(){
     gPin();
   }
   // ---------- 데이터 연결 (개인용 화면 코드와 같은 모양) ----------
-  async function refresh(){await ready;if(pending)return pending;pending=call('api_poll',TOKEN,codes).then(t=>{cache=JSON.parse(t);pending=null;subs.forEach(f=>{try{f()}catch(e){}})}).catch(e=>{pending=null;if(e.code==='auth')start()});return pending}
+  async function refresh(){await ready;if(pending)return pending;if(!cache){try{const q=JSON.parse(ls('poll_cache')||'null');if(q){cache=q;setTimeout(()=>subs.forEach(f=>{try{f()}catch(e){}}),0)}}catch(e){}}
+    pending=call('api_poll',TOKEN,codes).then(t=>{cache=JSON.parse(t);try{ls('poll_cache',t)}catch(e){}pending=null;subs.forEach(f=>{try{f()}catch(e){}})}).catch(e=>{pending=null;if(e.code==='auth')start()});return pending}
   setInterval(()=>{if(KEY)refresh()},5*60e3);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&KEY)refresh()});
   const clone=v=>v==null?undefined:JSON.parse(JSON.stringify(v));
@@ -311,7 +324,7 @@ window.claude=(function(){
   async function put(path,d){
     if(path==='config/watch'){const n=(d.codes||[]).filter(c=>/^\d{6}$/.test(c));const add=n.some(c=>codes.indexOf(c)<0);codes=n;if(add)setTimeout(refresh,4000);return}
     if(/\/portfolio$/.test(path)){await ready;plain=JSON.stringify(d);const blob=await seal(plain);let share={};try{share=window.__share?window.__share():{}}catch(e){}
-      await call('api_save',TOKEN,blob,codes,share);ME.blob=blob}}
+      await call('api_save',TOKEN,blob,codes,share);ME.blob=blob;try{ls('me_cache',JSON.stringify(ME))}catch(e){}}}
   function docRef(path){return{get:async()=>{await ready;if(!/\/portfolio$/.test(path)&&!cache)await refresh();return snap(path.split('/').pop(),look(path))},set:d=>put(path,JSON.parse(JSON.stringify(d))),
     onSnapshot(cb){const f=()=>cache&&cb(snap(path.split('/').pop(),look(path)));subs.push(f);cache?setTimeout(f,0):refresh();return()=>{}}}}
   const db={doc:docRef,collection(path){return{doc:id=>docRef(path+'/'+id),
@@ -923,8 +936,13 @@ boot();
   fill();if(ss){if('onvoiceschanged' in ss)ss.addEventListener('voiceschanged',fill);setTimeout(fill,1200)}
   let aiTry=0;const loadAI=()=>{if(AI.length||aiTry>40)return;aiTry++;claude.use('account').then(a=>{acc=a;return a.ttsVoices()}).then(v=>{AI=Array.isArray(v)?v:[];fill();idle();if(!AI.length)setTimeout(loadAI,5000)}).catch(()=>setTimeout(loadAI,5000))};loadAI();
   const showV=()=>{if(rr){rr.value=rate();$('ttsRateV').textContent=rate().toFixed(2)+'배'}if(pp){pp.value=pitch();$('ttsPitchV').textContent=pitch().toFixed(2)}};showV();
+  let prep=null;try{prep=JSON.parse(localStorage.getItem('tts-prep')||'null')}catch(e){}
+  const pkey=t=>cur()+'|'+rate()+'|'+pitch()+'|'+t;
+  window.__ttsPrep=async()=>{const t0=Date.now();while((!AI.length||!acc)&&Date.now()-t0<8000)await new Promise(r=>setTimeout(r,300));
+    if(!isAI()||!acc)return;const t=say(),k=pkey(t);if(prep&&prep.k===k)return;
+    const b64=await acc.tts(t,cur().slice(2),rate(),pitch());prep={k,b64};try{localStorage.setItem('tts-prep',JSON.stringify(prep))}catch(e){}};
   const speak=async(text,onEnd)=>{stop();
-    if(isAI()&&acc){loading=true;try{const b64=await acc.tts(text,cur().slice(2),rate(),pitch());if(!loading)return;loading=false;
+    if(isAI()&&acc){loading=true;try{const k=pkey(text),b64=prep&&prep.k===k?prep.b64:await acc.tts(text,cur().slice(2),rate(),pitch());if(!loading)return;loading=false;if(!(prep&&prep.k===k)){prep={k,b64};try{localStorage.setItem('tts-prep',JSON.stringify(prep))}catch(e){}}
         audio=new Audio('data:audio/mp3;base64,'+b64);audio.onended=onEnd;audio.onerror=onEnd;await audio.play();return}
       catch(e){loading=false;const m=String(e&&e.message||'');note((/[가-힣]/.test(m)?m+' ':'AI 목소리를 재생하지 못했어요. ')+'폰 기본 목소리로 대신 읽어요.')}}
     if(!ss){onEnd();return}const u=window.__ttsU(text);u.onend=onEnd;u.onerror=onEnd;ss.speak(u)};
@@ -965,7 +983,7 @@ boot();
 </script>
 
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){})</script>
-<script>(function(){const N=[["v3.0", "2026년 12월 9일", ["로그인 버튼에 '코드 보내는 중...' 표시, 테마 아래 라이트 모드 안내 추가", "고품질 AI 목소리가 로그인 뒤에도 다시 불러와지도록 수정", "앱이 GitHub에서 바로 열리도록 구조 변경: 첫 화면이 더 빨리 뜨고 라이트 모드가 폰 설정과 상관없이 제대로 적용돼요", "업데이트 공지와 업데이트 노트 추가", "그래프 기간을 일·주·월·년 각각 최근 7칸으로 바꾸고, 아래에 '6일 전 … 오늘' 표시", "시작 화면 효과를 가볍게 바꿔 일부 폰에서 먹통되던 문제 해결", "음성 브리핑에서 큰 숫자·퍼센트를 자연스럽게 읽도록 개선", "앱이 뜨자마자 '브리핑 듣기'를 눌러도 불러올 때까지 기다렸다가 읽기"]], ["v2.8", "2026년 12월 8일", ["고품질 AI 목소리(여성·남성 HD) 추가", "다크/라이트 모드 선택", "하단 탭 아이콘을 컬러로 변경", "화면 넘김 효과 8가지와 팔락 소리 추가", "시작 화면 디자인 개선"]], ["v2.5", "2026년 12월 8일", ["브리핑을 국장 개장·미장 개장 두 개로 분리", "캡처할 때 증권사가 안 보이거나 애매한 값은 직접 확인 후 반영", "음성 브리핑 목소리·속도·높낮이 설정"]], ["v2.3", "2026년 12월 8일", ["줄바꿈과 가독성 정리, 브리핑 문장을 한 줄씩", "이름이 같은 종목은 증권사로 구분"]], ["v2.2", "2026년 12월 8일", ["펀드·월말 1주 기능 제거, 주식/예수금 분리", "캡처 버튼 아래 안내 문구 정리"]], ["v2.1", "2026년 12월 8일", ["하단 탭바와 좌우로 밀어서 넘기기", "홈에 브리핑·총자산·수익 흐름", "브리핑 읽어주기, PIN 한 번만 입력", "개선 요청 버튼 중복 전송 방지"]]];const b=document.getElementById('unBtn');if(!b)return;
+<script>(function(){const N=[["v3.0", "2026년 12월 9일", ["시작 화면에서 AI 브리핑과 음성까지 미리 준비해서, 홈이 뜨자마자 '브리핑 듣기'를 누르면 바로 들려요", "시작 화면에서 오늘 브리핑까지 불러온 뒤 홈으로 넘어가도록 변경", "앱을 열면 마지막으로 본 화면을 바로 보여주고 뒤에서 최신 시세로 새로고침해서 시작이 빨라졌어요", "AI 브리핑·캡처 불러오기가 새 구조에서도 정상 동작하도록 수정", "로그인 버튼에 '코드 보내는 중...' 표시, 테마 아래 라이트 모드 안내 추가", "고품질 AI 목소리가 로그인 뒤에도 다시 불러와지도록 수정", "앱이 GitHub에서 바로 열리도록 구조 변경: 첫 화면이 더 빨리 뜨고 라이트 모드가 폰 설정과 상관없이 제대로 적용돼요", "업데이트 공지와 업데이트 노트 추가", "그래프 기간을 일·주·월·년 각각 최근 7칸으로 바꾸고, 아래에 '6일 전 … 오늘' 표시", "시작 화면 효과를 가볍게 바꿔 일부 폰에서 먹통되던 문제 해결", "음성 브리핑에서 큰 숫자·퍼센트를 자연스럽게 읽도록 개선", "앱이 뜨자마자 '브리핑 듣기'를 눌러도 불러올 때까지 기다렸다가 읽기"]], ["v2.8", "2026년 12월 8일", ["고품질 AI 목소리(여성·남성 HD) 추가", "다크/라이트 모드 선택", "하단 탭 아이콘을 컬러로 변경", "화면 넘김 효과 8가지와 팔락 소리 추가", "시작 화면 디자인 개선"]], ["v2.5", "2026년 12월 8일", ["브리핑을 국장 개장·미장 개장 두 개로 분리", "캡처할 때 증권사가 안 보이거나 애매한 값은 직접 확인 후 반영", "음성 브리핑 목소리·속도·높낮이 설정"]], ["v2.3", "2026년 12월 8일", ["줄바꿈과 가독성 정리, 브리핑 문장을 한 줄씩", "이름이 같은 종목은 증권사로 구분"]], ["v2.2", "2026년 12월 8일", ["펀드·월말 1주 기능 제거, 주식/예수금 분리", "캡처 버튼 아래 안내 문구 정리"]], ["v2.1", "2026년 12월 8일", ["하단 탭바와 좌우로 밀어서 넘기기", "홈에 브리핑·총자산·수익 흐름", "브리핑 읽어주기, PIN 한 번만 입력", "개선 요청 버튼 중복 전송 방지"]]];const b=document.getElementById('unBtn');if(!b)return;
  document.getElementById('unSub').textContent='지금 버전 '+N[0][0]+' · '+N[0][1]+'. 버전이 바뀔 때마다 무엇이 달라졌는지 볼 수 있어요.';
  let seen='';try{seen=localStorage.getItem('notes-seen')||''}catch(e){}if(seen!==N[0][0])b.innerHTML='📝 업데이트 노트 보기 <span style="background:var(--up);color:#fff;border-radius:999px;padding:1px 7px;font-size:11px;margin-left:4px">NEW</span>';
  b.onclick=()=>{const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
