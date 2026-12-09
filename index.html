@@ -921,7 +921,7 @@ boot();
     const ko=pv().filter(v=>/^ko/i.test(v.lang)).length;
     note(AI.length?'고품질 AI 목소리 '+AI.length+'개와 폰 목소리 '+ko+'개 중에서 고를 수 있어요. HD가 가장 자연스러워요(높낮이 조절은 안 돼요). AI 목소리는 인터넷이 필요하고 하루 40번까지예요.':(ko>1?'한국어 목소리 '+ko+'개 중에서 고를 수 있어요.':'이 폰에는 한국어 목소리가 '+ko+'개만 있어요. 폰 설정의 텍스트 음성 변환(TTS)에서 Google 한국어 음성을 내려받으면 목록에 나와요.'))};
   fill();if(ss){if('onvoiceschanged' in ss)ss.addEventListener('voiceschanged',fill);setTimeout(fill,1200)}
-  claude.use('account').then(a=>{acc=a;return a.ttsVoices()}).then(v=>{AI=Array.isArray(v)?v:[];fill();idle()}).catch(()=>{});
+  let aiTry=0;const loadAI=()=>{if(AI.length||aiTry>40)return;aiTry++;claude.use('account').then(a=>{acc=a;return a.ttsVoices()}).then(v=>{AI=Array.isArray(v)?v:[];fill();idle();if(!AI.length)setTimeout(loadAI,5000)}).catch(()=>setTimeout(loadAI,5000))};loadAI();
   const showV=()=>{if(rr){rr.value=rate();$('ttsRateV').textContent=rate().toFixed(2)+'배'}if(pp){pp.value=pitch();$('ttsPitchV').textContent=pitch().toFixed(2)}};showV();
   const speak=async(text,onEnd)=>{stop();
     if(isAI()&&acc){loading=true;try{const b64=await acc.tts(text,cur().slice(2),rate(),pitch());if(!loading)return;loading=false;
