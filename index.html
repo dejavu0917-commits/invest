@@ -558,11 +558,20 @@ function marketState(){const n=new Date(),w=n.getDay(),hm=n.getHours()*60+n.getM
 let briefFacts=[],mkt=null;
 function cntBadge(n){const c=n>15?['#dc2626','#fff']:n>10?['#facc15','#3b2f00']:n>5?['#2563eb','#fff']:null;const t='최근 한 달 '+n+'번 추천';return c?`<b style="display:inline-block;background:${c[0]};color:${c[1]};padding:2px 8px;border-radius:999px;font-size:12px">${t}</b>`:`<b style="color:var(--ink)">${t}</b>`}
 function renderPicks(o){
-  try{renderScore(o&&o.score)}catch(e){}
-  const ok=o&&o.date===today()&&Array.isArray(o.list)&&o.list.length;$('pkSec').hidden=!ok;if(!ok)return;
+  if(o&&o.v!==2)o=null;
+  try{renderScore(o&&o.score,o&&o.since)}catch(e){}
+  const ok=o&&o.date===today()&&Array.isArray(o.list);$('pkSec').hidden=!ok;if(!ok)return;
   const sg=n=>(n>0?'+':'')+n+'%',cl=n=>n>0?'up':n<0?'down':'mute';
-  $('pkAt').textContent=(+o.basis.slice(5,7))+'월 '+(+o.basis.slice(8))+'일 기준';
-  $('pk').innerHTML=o.list.map((x,i)=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;${i?'border-top:1px solid var(--line)':''}"><div style="flex:1;min-width:0"><b>${i+1}. ${esc(x.name)}</b> <span class="sub">${esc(x.code)}</span><div class="sub">최근 20거래일 <span class="${cl(x.r20)}">${sg(x.r20)}</span> · 20일 평균보다 ${sg(x.above20)}</div>${x.cnt?'<div class="sub" style="margin-top:3px">'+cntBadge(x.cnt)+'</div>':''}</div><div style="flex:none;text-align:right;white-space:nowrap;font-size:15px"><b class="num">${won(x.p)}</b><div class="${cl(x.r1)}" style="font-size:13px">${sg(x.r1)}</div></div></div>`).join('')+`<div class="sub" style="margin-top:8px">${esc(o.rule)}. 매일 아침과 장 마감 뒤 새로 고르고, 전날 목록은 지워져요. 최근 한 달 추천 5번 넘으면 파랑, 10번 넘으면 노랑(메일 알림을 켠 사람에게 알림), 15번 넘으면 빨강. 조건 검색 결과일 뿐 매수 추천이나 투자 조언이 아니에요.</div>`;
+  const gc=g=>g==='상'?'#2fd38a':g==='중'?'#f5c518':'#9aa0a6';
+  const nc=v=>v==='호재'?'up':v==='악재'?'down':'mute';
+  $('pkAt').textContent=o.basis?(+o.basis.slice(5,7))+'월 '+(+o.basis.slice(8))+'일 기준':'';
+  const head=o.note?`<div class="sub" style="padding:8px 0">${esc(o.note)}</div>`:'';
+  $('pk').innerHTML=head+o.list.map((x,i)=>`<div style="padding:11px 0;${i||o.note?'border-top:1px solid var(--line)':''}">
+    <div style="display:flex;justify-content:space-between;gap:10px"><div style="flex:1;min-width:0"><b>${i+1}. ${esc(x.name)}</b> <span class="sub">${esc(x.code)}</span>
+      <div style="margin-top:4px"><span style="display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;color:#111;background:${gc(x.grade)}">신뢰도 ${esc(x.grade)} · ${x.score}점</span>${x.cnt?' '+cntBadge(x.cnt):''}</div></div>
+      <div style="flex:none;text-align:right;white-space:nowrap;font-size:15px"><b class="num">${won(x.p)}</b><div class="${cl(x.r1)}" style="font-size:13px">${sg(x.r1)}</div></div></div>
+    <div class="sub" style="margin-top:6px;line-height:1.55">${(x.why||[]).map(w=>'· '+esc(w)).join('<br>')}<br>· 뉴스: <b class="${nc(x.news)}">${esc(x.news||'없음')}</b>${x.trig?' - '+esc(x.trig):''}</div></div>`).join('')+
+    `<div class="sub" style="margin-top:8px">${esc(o.rule)}. 점수는 반등 모양·거래량·장기 추세(최대 60점)와 뉴스(최대 40점)를 더한 값이고, 80점 이상 상, 65점 이상 중이에요. 평일 아침과 장 마감 뒤 새로 골라요. 참고용 조건 검색일 뿐 매수 추천이나 투자 조언이 아니에요.</div>`;
 }
 let bSel=null;
 function krB(){return mkt&&mkt.date===today()&&mkt.morning?mkt:null}
@@ -744,11 +753,11 @@ const rt=x=>({t:x&&isSet(x.target)?+x.target:S.rules.target,l:x&&isSet(x.stop)?+
 const rtTxt=x=>{const R=rt(x);return R.own?' · 개별 기준 +'+R.t+'% / '+R.l+'%':''};
 const ruleFields=x=>[['target','개별 목표 수익률 (%, 비우면 기본 +'+S.rules.target+'%)','number',x&&isSet(x.target)?x.target:''],['stop','개별 손실 기준 (%, 비우면 기본 '+S.rules.stop+'%)','number',x&&isSet(x.stop)?x.stop:'']];
 const ruleSave=(x,v)=>{if(isSet(v.target)&&String(v.target).trim()!=='')x.target=+v.target;else delete x.target;if(isSet(v.stop)&&String(v.stop).trim()!=='')x.stop=-Math.abs(+v.stop);else delete x.stop};
-function renderScore(sc){
+function renderScore(sc,since){
   const ok=sc&&sc.n>0&&Array.isArray(sc.list);$('scSec').hidden=!ok;if(!ok)return;
   const sg=n=>n==null?'-':(n>0?'+':'')+n+'%',cl=n=>n>0?'up':n<0?'down':'mute';
   $('scSum').innerHTML=`<span class="num ${cl(sc.avg)}">평균 ${sg(sc.avg)}</span>`;
-  $('sc').innerHTML=`<div class="row"><span>추천 ${sc.n}건 · 오른 비율</span><b class="num">${sc.win}%</b></div>
+  $('sc').innerHTML=`${since?`<div class="sub" style="margin-bottom:6px">새 추천 방식 기준, ${+since.slice(5,7)}월 ${+since.slice(8)}일부터 집계</div>`:''}<div class="row"><span>추천 ${sc.n}건 · 오른 비율</span><b class="num">${sc.win}%</b></div>
     <div class="row"><span>평균 등락</span><b class="num ${cl(sc.avg)}">${sg(sc.avg)}</b></div>
     ${sc.kAvg!=null?`<div class="row"><span>같은 기간 코스피 평균</span><b class="num ${cl(sc.kAvg)}">${sg(sc.kAvg)}</b></div>`:''}
     <div class="sub" style="margin:12px 0 4px"><b style="color:var(--ink)">최근 추천</b></div>`+sc.list.map(x=>`<div class="row" style="padding:7px 0;border-top:1px solid var(--line)"><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="sub num">${+x.d.slice(5,7)}/${+x.d.slice(8)} 추천 · ${won(x.p0)} → ${won(x.p)} · ${x.days}거래일</div></div><b class="num ${cl(x.ret)}" style="flex:none">${sg(x.ret)}</b></div>`).join('')+
@@ -989,7 +998,7 @@ boot();
 </script>
 
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){})</script>
-<script>(function(){const N=[["v3.0", "2026년 12월 9일", ["음성 브리핑에서 '원/달러'를 '원달러'로 읽어요", "시작 화면에 지금 하는 일과 진행률(%) 막대를 보여줘요", "시작 화면에서 AI 브리핑과 음성까지 미리 준비해서, 홈이 뜨자마자 '브리핑 듣기'를 누르면 바로 들려요", "시작 화면에서 오늘 브리핑까지 불러온 뒤 홈으로 넘어가도록 변경", "앱을 열면 마지막으로 본 화면을 바로 보여주고 뒤에서 최신 시세로 새로고침해서 시작이 빨라졌어요", "AI 브리핑·캡처 불러오기가 새 구조에서도 정상 동작하도록 수정", "로그인 버튼에 '코드 보내는 중...' 표시, 테마 아래 라이트 모드 안내 추가", "고품질 AI 목소리가 로그인 뒤에도 다시 불러와지도록 수정", "앱이 GitHub에서 바로 열리도록 구조 변경: 첫 화면이 더 빨리 뜨고 라이트 모드가 폰 설정과 상관없이 제대로 적용돼요", "업데이트 공지와 업데이트 노트 추가", "그래프 기간을 일·주·월·년 각각 최근 7칸으로 바꾸고, 아래에 '6일 전 … 오늘' 표시", "시작 화면 효과를 가볍게 바꿔 일부 폰에서 먹통되던 문제 해결", "음성 브리핑에서 큰 숫자·퍼센트를 자연스럽게 읽도록 개선", "앱이 뜨자마자 '브리핑 듣기'를 눌러도 불러올 때까지 기다렸다가 읽기"]], ["v2.8", "2026년 12월 8일", ["고품질 AI 목소리(여성·남성 HD) 추가", "다크/라이트 모드 선택", "하단 탭 아이콘을 컬러로 변경", "화면 넘김 효과 8가지와 팔락 소리 추가", "시작 화면 디자인 개선"]], ["v2.5", "2026년 12월 8일", ["브리핑을 국장 개장·미장 개장 두 개로 분리", "캡처할 때 증권사가 안 보이거나 애매한 값은 직접 확인 후 반영", "음성 브리핑 목소리·속도·높낮이 설정"]], ["v2.3", "2026년 12월 8일", ["줄바꿈과 가독성 정리, 브리핑 문장을 한 줄씩", "이름이 같은 종목은 증권사로 구분"]], ["v2.2", "2026년 12월 8일", ["펀드·월말 1주 기능 제거, 주식/예수금 분리", "캡처 버튼 아래 안내 문구 정리"]], ["v2.1", "2026년 12월 8일", ["하단 탭바와 좌우로 밀어서 넘기기", "홈에 브리핑·총자산·수익 흐름", "브리핑 읽어주기, PIN 한 번만 입력", "개선 요청 버튼 중복 전송 방지"]]];const b=document.getElementById('unBtn');if(!b)return;
+<script>(function(){const N=[["v3.0", "2026년 12월 9일", ["관심 종목 추천을 새 방식으로 바꿨어요. 내렸다가 반등을 시작한 종목에 거래량·장기 추세·최근 뉴스(AI 판정)를 더해 점수(신뢰도 상/중/하)와 추천 이유를 보여줘요. 성적표는 오늘부터 새로 집계해요", "음성 브리핑에서 '원/달러'를 '원달러'로 읽어요", "시작 화면에 지금 하는 일과 진행률(%) 막대를 보여줘요", "시작 화면에서 AI 브리핑과 음성까지 미리 준비해서, 홈이 뜨자마자 '브리핑 듣기'를 누르면 바로 들려요", "시작 화면에서 오늘 브리핑까지 불러온 뒤 홈으로 넘어가도록 변경", "앱을 열면 마지막으로 본 화면을 바로 보여주고 뒤에서 최신 시세로 새로고침해서 시작이 빨라졌어요", "AI 브리핑·캡처 불러오기가 새 구조에서도 정상 동작하도록 수정", "로그인 버튼에 '코드 보내는 중...' 표시, 테마 아래 라이트 모드 안내 추가", "고품질 AI 목소리가 로그인 뒤에도 다시 불러와지도록 수정", "앱이 GitHub에서 바로 열리도록 구조 변경: 첫 화면이 더 빨리 뜨고 라이트 모드가 폰 설정과 상관없이 제대로 적용돼요", "업데이트 공지와 업데이트 노트 추가", "그래프 기간을 일·주·월·년 각각 최근 7칸으로 바꾸고, 아래에 '6일 전 … 오늘' 표시", "시작 화면 효과를 가볍게 바꿔 일부 폰에서 먹통되던 문제 해결", "음성 브리핑에서 큰 숫자·퍼센트를 자연스럽게 읽도록 개선", "앱이 뜨자마자 '브리핑 듣기'를 눌러도 불러올 때까지 기다렸다가 읽기"]], ["v2.8", "2026년 12월 8일", ["고품질 AI 목소리(여성·남성 HD) 추가", "다크/라이트 모드 선택", "하단 탭 아이콘을 컬러로 변경", "화면 넘김 효과 8가지와 팔락 소리 추가", "시작 화면 디자인 개선"]], ["v2.5", "2026년 12월 8일", ["브리핑을 국장 개장·미장 개장 두 개로 분리", "캡처할 때 증권사가 안 보이거나 애매한 값은 직접 확인 후 반영", "음성 브리핑 목소리·속도·높낮이 설정"]], ["v2.3", "2026년 12월 8일", ["줄바꿈과 가독성 정리, 브리핑 문장을 한 줄씩", "이름이 같은 종목은 증권사로 구분"]], ["v2.2", "2026년 12월 8일", ["펀드·월말 1주 기능 제거, 주식/예수금 분리", "캡처 버튼 아래 안내 문구 정리"]], ["v2.1", "2026년 12월 8일", ["하단 탭바와 좌우로 밀어서 넘기기", "홈에 브리핑·총자산·수익 흐름", "브리핑 읽어주기, PIN 한 번만 입력", "개선 요청 버튼 중복 전송 방지"]]];const b=document.getElementById('unBtn');if(!b)return;
  document.getElementById('unSub').textContent='지금 버전 '+N[0][0]+' · '+N[0][1]+'. 버전이 바뀔 때마다 무엇이 달라졌는지 볼 수 있어요.';
  let seen='';try{seen=localStorage.getItem('notes-seen')||''}catch(e){}if(seen!==N[0][0])b.innerHTML='📝 업데이트 노트 보기 <span style="background:var(--up);color:#fff;border-radius:999px;padding:1px 7px;font-size:11px;margin-left:4px">NEW</span>';
  b.onclick=()=>{const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
