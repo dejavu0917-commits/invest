@@ -198,6 +198,12 @@ window.__ld=(t,a,b)=>{const e=document.getElementById("ldTip");if(e&&t)e.textCon
   <div class="pg" data-pg="pick">
     <h2 class="pgt">신호·관심 종목</h2>
       <section class="sec" id="pkSec" hidden>
+        <div class="card" style="margin-bottom:12px;font-size:13.5px;line-height:1.6"><b style="display:block;margin-bottom:4px">📌 이렇게 골라요</b>
+          · 고점보다 7% 이상 내렸다가 2~4일 연속 반등한 종목만 후보<br>
+          · 반등 모양·거래량·장기 추세·20일선 회복으로 최대 60점<br>
+          · 최근 3일 뉴스 AI 판정으로 최대 40점 (악재면 제외)<br>
+          · <b>80점 이상(신뢰도 상)만 추천</b>, 없으면 "오늘은 없음"<br>
+          · 약세장에는 최대 2개까지만</div>
         <div class="sh"><h2>오늘의 관심 종목</h2><span id="pkAt"></span></div>
         <div class="card" id="pk"></div>
       </section>
@@ -568,10 +574,10 @@ function renderPicks(o){
   const head=o.note?`<div class="sub" style="padding:8px 0">${esc(o.note)}</div>`:'';
   $('pk').innerHTML=head+o.list.map((x,i)=>`<div style="padding:11px 0;${i||o.note?'border-top:1px solid var(--line)':''}">
     <div style="display:flex;justify-content:space-between;gap:10px"><div style="flex:1;min-width:0"><b>${i+1}. ${esc(x.name)}</b> <span class="sub">${esc(x.code)}</span>
-      <div style="margin-top:4px"><span style="display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;color:#111;background:${gc(x.grade)}">신뢰도 ${esc(x.grade)} · ${x.score}점</span>${x.cnt?' '+cntBadge(x.cnt):''}</div></div>
+      <div style="margin-top:4px"><span style="display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;color:#111;background:${gc(x.grade)}">신뢰도 ${esc(x.grade)} · ${x.score}점 / 100점</span>${x.cnt?' '+cntBadge(x.cnt):''}</div></div>
       <div style="flex:none;text-align:right;white-space:nowrap;font-size:15px"><b class="num">${won(x.p)}</b><div class="${cl(x.r1)}" style="font-size:13px">${sg(x.r1)}</div></div></div>
     <div class="sub" style="margin-top:6px;line-height:1.55">${(x.why||[]).map(w=>'· '+esc(w)).join('<br>')}<br>· 뉴스: <b class="${nc(x.news)}">${esc(x.news||'없음')}</b>${x.trig?' - '+esc(x.trig):''}</div></div>`).join('')+
-    `<div class="sub" style="margin-top:8px">${esc(o.rule)}. 점수는 반등 모양·거래량·장기 추세(최대 60점)와 뉴스(최대 40점)를 더한 값이고, 80점 이상 상, 65점 이상 중이에요. 평일 아침과 장 마감 뒤 새로 골라요. 참고용 조건 검색일 뿐 매수 추천이나 투자 조언이 아니에요.</div>`;
+    `<div class="sub" style="margin-top:8px">평일 아침과 장 마감 뒤 새로 골라요. 참고용 조건 검색일 뿐 매수 추천이나 투자 조언이 아니에요.</div>`;
 }
 let bSel=null;
 function krB(){return mkt&&mkt.date===today()&&mkt.morning?mkt:null}
@@ -998,7 +1004,7 @@ boot();
 </script>
 
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){})</script>
-<script>(function(){const N=[["v3.0", "2026년 12월 9일", ["관심 종목 추천을 새 방식으로 바꿨어요. 내렸다가 반등을 시작한 종목에 거래량·장기 추세·최근 뉴스(AI 판정)를 더해 점수(신뢰도 상/중/하)와 추천 이유를 보여줘요. 성적표는 오늘부터 새로 집계해요", "음성 브리핑에서 '원/달러'를 '원달러'로 읽어요", "시작 화면에 지금 하는 일과 진행률(%) 막대를 보여줘요", "시작 화면에서 AI 브리핑과 음성까지 미리 준비해서, 홈이 뜨자마자 '브리핑 듣기'를 누르면 바로 들려요", "시작 화면에서 오늘 브리핑까지 불러온 뒤 홈으로 넘어가도록 변경", "앱을 열면 마지막으로 본 화면을 바로 보여주고 뒤에서 최신 시세로 새로고침해서 시작이 빨라졌어요", "AI 브리핑·캡처 불러오기가 새 구조에서도 정상 동작하도록 수정", "로그인 버튼에 '코드 보내는 중...' 표시, 테마 아래 라이트 모드 안내 추가", "고품질 AI 목소리가 로그인 뒤에도 다시 불러와지도록 수정", "앱이 GitHub에서 바로 열리도록 구조 변경: 첫 화면이 더 빨리 뜨고 라이트 모드가 폰 설정과 상관없이 제대로 적용돼요", "업데이트 공지와 업데이트 노트 추가", "그래프 기간을 일·주·월·년 각각 최근 7칸으로 바꾸고, 아래에 '6일 전 … 오늘' 표시", "시작 화면 효과를 가볍게 바꿔 일부 폰에서 먹통되던 문제 해결", "음성 브리핑에서 큰 숫자·퍼센트를 자연스럽게 읽도록 개선", "앱이 뜨자마자 '브리핑 듣기'를 눌러도 불러올 때까지 기다렸다가 읽기"]], ["v2.8", "2026년 12월 8일", ["고품질 AI 목소리(여성·남성 HD) 추가", "다크/라이트 모드 선택", "하단 탭 아이콘을 컬러로 변경", "화면 넘김 효과 8가지와 팔락 소리 추가", "시작 화면 디자인 개선"]], ["v2.5", "2026년 12월 8일", ["브리핑을 국장 개장·미장 개장 두 개로 분리", "캡처할 때 증권사가 안 보이거나 애매한 값은 직접 확인 후 반영", "음성 브리핑 목소리·속도·높낮이 설정"]], ["v2.3", "2026년 12월 8일", ["줄바꿈과 가독성 정리, 브리핑 문장을 한 줄씩", "이름이 같은 종목은 증권사로 구분"]], ["v2.2", "2026년 12월 8일", ["펀드·월말 1주 기능 제거, 주식/예수금 분리", "캡처 버튼 아래 안내 문구 정리"]], ["v2.1", "2026년 12월 8일", ["하단 탭바와 좌우로 밀어서 넘기기", "홈에 브리핑·총자산·수익 흐름", "브리핑 읽어주기, PIN 한 번만 입력", "개선 요청 버튼 중복 전송 방지"]]];const b=document.getElementById('unBtn');if(!b)return;
+<script>(function(){const N=[["v3.0", "2026년 12월 9일", ["관심 종목은 신뢰도 상(80점 이상)만 추천해요", "관심 종목 추천을 새 방식으로 바꿨어요. 내렸다가 반등을 시작한 종목에 거래량·장기 추세·최근 뉴스(AI 판정)를 더해 점수(신뢰도 상/중/하)와 추천 이유를 보여줘요. 성적표는 오늘부터 새로 집계해요", "음성 브리핑에서 '원/달러'를 '원달러'로 읽어요", "시작 화면에 지금 하는 일과 진행률(%) 막대를 보여줘요", "시작 화면에서 AI 브리핑과 음성까지 미리 준비해서, 홈이 뜨자마자 '브리핑 듣기'를 누르면 바로 들려요", "시작 화면에서 오늘 브리핑까지 불러온 뒤 홈으로 넘어가도록 변경", "앱을 열면 마지막으로 본 화면을 바로 보여주고 뒤에서 최신 시세로 새로고침해서 시작이 빨라졌어요", "AI 브리핑·캡처 불러오기가 새 구조에서도 정상 동작하도록 수정", "로그인 버튼에 '코드 보내는 중...' 표시, 테마 아래 라이트 모드 안내 추가", "고품질 AI 목소리가 로그인 뒤에도 다시 불러와지도록 수정", "앱이 GitHub에서 바로 열리도록 구조 변경: 첫 화면이 더 빨리 뜨고 라이트 모드가 폰 설정과 상관없이 제대로 적용돼요", "업데이트 공지와 업데이트 노트 추가", "그래프 기간을 일·주·월·년 각각 최근 7칸으로 바꾸고, 아래에 '6일 전 … 오늘' 표시", "시작 화면 효과를 가볍게 바꿔 일부 폰에서 먹통되던 문제 해결", "음성 브리핑에서 큰 숫자·퍼센트를 자연스럽게 읽도록 개선", "앱이 뜨자마자 '브리핑 듣기'를 눌러도 불러올 때까지 기다렸다가 읽기"]], ["v2.8", "2026년 12월 8일", ["고품질 AI 목소리(여성·남성 HD) 추가", "다크/라이트 모드 선택", "하단 탭 아이콘을 컬러로 변경", "화면 넘김 효과 8가지와 팔락 소리 추가", "시작 화면 디자인 개선"]], ["v2.5", "2026년 12월 8일", ["브리핑을 국장 개장·미장 개장 두 개로 분리", "캡처할 때 증권사가 안 보이거나 애매한 값은 직접 확인 후 반영", "음성 브리핑 목소리·속도·높낮이 설정"]], ["v2.3", "2026년 12월 8일", ["줄바꿈과 가독성 정리, 브리핑 문장을 한 줄씩", "이름이 같은 종목은 증권사로 구분"]], ["v2.2", "2026년 12월 8일", ["펀드·월말 1주 기능 제거, 주식/예수금 분리", "캡처 버튼 아래 안내 문구 정리"]], ["v2.1", "2026년 12월 8일", ["하단 탭바와 좌우로 밀어서 넘기기", "홈에 브리핑·총자산·수익 흐름", "브리핑 읽어주기, PIN 한 번만 입력", "개선 요청 버튼 중복 전송 방지"]]];const b=document.getElementById('unBtn');if(!b)return;
  document.getElementById('unSub').textContent='지금 버전 '+N[0][0]+' · '+N[0][1]+'. 버전이 바뀔 때마다 무엇이 달라졌는지 볼 수 있어요.';
  let seen='';try{seen=localStorage.getItem('notes-seen')||''}catch(e){}if(seen!==N[0][0])b.innerHTML='📝 업데이트 노트 보기 <span style="background:var(--up);color:#fff;border-radius:999px;padding:1px 7px;font-size:11px;margin-left:4px">NEW</span>';
  b.onclick=()=>{const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
