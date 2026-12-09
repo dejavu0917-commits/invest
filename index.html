@@ -314,7 +314,7 @@ window.claude=(function(){
     $('gForgot').onclick=e=>{if(!armed){armed=true;e.target.textContent='한 번 더 누르면 데이터 초기화';err('PIN 없이는 기존 데이터를 열 수 없어요. 초기화하면 처음부터 다시 시작해요.');return}gNewPin(true)};
     $('gf').onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;
       try{KEY=await derive(f.a.value,ME.salt);plain=await unseal(ME.blob);await remember(f.r.checked);opened()}catch(x){b.disabled=false;err('PIN이 맞지 않아요.')}}}
-  async function logout(){try{if(TOKEN)await call('api_logout',TOKEN)}catch(e){}if(ME)ls('k_'+ME.email,null);ls('tok',null);ls('me_cache',null);ls('poll_cache',null);location.reload()}
+  async function logout(){try{if(TOKEN)await call('api_logout',TOKEN)}catch(e){}if(ME)ls('k_'+ME.email,null);ls('tok',null);ls('me_cache',null);ls('poll_cache',null);ls('poll_at',null);location.reload()}
   async function start(){
     TOKEN=ls('tok');if(!TOKEN)return gLogin();
     let quick=null;try{quick=JSON.parse(ls('me_cache')||'null')}catch(e){}
@@ -329,9 +329,21 @@ window.claude=(function(){
     gPin();
   }
   // ---------- 데이터 연결 (개인용 화면 코드와 같은 모양) ----------
-  async function refresh(){await ready;if(pending)return pending;if(!cache){try{const q=JSON.parse(ls('poll_cache')||'null');if(q){cache=q;setTimeout(()=>subs.forEach(f=>{try{f()}catch(e){}}),0)}}catch(e){}}
-    pending=call('api_poll',TOKEN,codes).then(t=>{cache=JSON.parse(t);try{ls('poll_cache',t)}catch(e){}pending=null;subs.forEach(f=>{try{f()}catch(e){}})}).catch(e=>{pending=null;if(e.code==='auth')start()});return pending}
-  setInterval(()=>{if(KEY)refresh()},5*60e3);
+  // 서버 시세는 장중 1시간마다, 브리핑·추천은 정해진 시각에만 바뀌어요. 그래서 받은 내용은 저장해 두고, 그 갱신 시각이 지났을 때만 다시 받아요
+  function pollStale(at){
+    if(!(at>0))return true;
+    const K=t=>new Date(t+9*3600e3),a=K(at),n=K(Date.now()),M=x=>x.getUTCHours()*60+x.getUTCMinutes();
+    if(a.toISOString().slice(0,10)!==n.toISOString().slice(0,10))return true;
+    const nm=M(n),am=M(a);
+    // 05:35·06:35(미장 추천) 09:07(아침 브리핑) 10~15시 매시 7분(장중 시세) 15:47(마감) 22:37·23:37(미장 브리핑)
+    return [335,395,547,607,667,727,787,847,907,947,1357,1417].some(p=>am<p&&nm>=p);
+  }
+  const notify=()=>subs.forEach(f=>{try{f()}catch(e){}});
+  async function refresh(force){await ready;if(pending)return pending;if(!cache){try{const q=JSON.parse(ls('poll_cache')||'null');if(q){cache=q;setTimeout(notify,0)}}catch(e){}}
+    const ck=[...codes].sort().join(',');
+    if(force!==true&&cache&&ls('poll_codes')===ck&&!pollStale(+ls('poll_at')||0))return;
+    pending=call('api_poll',TOKEN,codes).then(t=>{cache=JSON.parse(t);try{ls('poll_cache',t);ls('poll_at',String(Date.now()));ls('poll_codes',ck)}catch(e){}pending=null;notify()}).catch(e=>{pending=null;if(e.code==='auth')start()});return pending}
+  setInterval(()=>{if(KEY&&!document.hidden)refresh()},5*60e3);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&KEY)refresh()});
   const clone=v=>v==null?undefined:JSON.parse(JSON.stringify(v));
   const snap=(id,v)=>({id,exists:v!=null,data:()=>clone(v),metadata:{}});
@@ -1052,7 +1064,7 @@ boot();
 </script>
 
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){})</script>
-<script>(function(){const N=[["v3.0", "2026년 12월 9일", ["오늘 이미 만든 AI 브리핑은 다시 만들지 않고 바로 보여줘서 시작이 빨라지고, 브리핑 듣기도 바로 돼요", "관심 종목을 국장·미장으로 나눠 미장도 추천해요 (미국 장 마감 뒤)", "관심 종목마다 적정 매수 범위(예: 20,000원~25,000원)와 목표·손절 기준을 보여줘요", "관심 종목 뉴스 점수: 이미 지난 호재보다 다가올 호재(일정이 정해진 실적·출시·계약 등)에 더 높은 점수를 줘요", "관심 종목마다 추천 이유가 보이는 그래프(고점 → 저점 → 반등)를 보여줘요", "관심 종목 대상을 코스피 상위 120개·코스닥 상위 80개로 넓혔어요", "관심 종목은 신뢰도 상(80점 이상)만 추천해요", "관심 종목 추천을 새 방식으로 바꿨어요. 내렸다가 반등을 시작한 종목에 거래량·장기 추세·최근 뉴스(AI 판정)를 더해 점수(신뢰도 상/중/하)와 추천 이유를 보여줘요. 성적표는 오늘부터 새로 집계해요", "음성 브리핑에서 '원/달러'를 '원달러'로 읽어요", "시작 화면에 지금 하는 일과 진행률(%) 막대를 보여줘요", "시작 화면에서 AI 브리핑과 음성까지 미리 준비해서, 홈이 뜨자마자 '브리핑 듣기'를 누르면 바로 들려요", "시작 화면에서 오늘 브리핑까지 불러온 뒤 홈으로 넘어가도록 변경", "앱을 열면 마지막으로 본 화면을 바로 보여주고 뒤에서 최신 시세로 새로고침해서 시작이 빨라졌어요", "AI 브리핑·캡처 불러오기가 새 구조에서도 정상 동작하도록 수정", "로그인 버튼에 '코드 보내는 중...' 표시, 테마 아래 라이트 모드 안내 추가", "고품질 AI 목소리가 로그인 뒤에도 다시 불러와지도록 수정", "앱이 GitHub에서 바로 열리도록 구조 변경: 첫 화면이 더 빨리 뜨고 라이트 모드가 폰 설정과 상관없이 제대로 적용돼요", "업데이트 공지와 업데이트 노트 추가", "그래프 기간을 일·주·월·년 각각 최근 7칸으로 바꾸고, 아래에 '6일 전 … 오늘' 표시", "시작 화면 효과를 가볍게 바꿔 일부 폰에서 먹통되던 문제 해결", "음성 브리핑에서 큰 숫자·퍼센트를 자연스럽게 읽도록 개선", "앱이 뜨자마자 '브리핑 듣기'를 눌러도 불러올 때까지 기다렸다가 읽기"]], ["v2.8", "2026년 12월 8일", ["고품질 AI 목소리(여성·남성 HD) 추가", "다크/라이트 모드 선택", "하단 탭 아이콘을 컬러로 변경", "화면 넘김 효과 8가지와 팔락 소리 추가", "시작 화면 디자인 개선"]], ["v2.5", "2026년 12월 8일", ["브리핑을 국장 개장·미장 개장 두 개로 분리", "캡처할 때 증권사가 안 보이거나 애매한 값은 직접 확인 후 반영", "음성 브리핑 목소리·속도·높낮이 설정"]], ["v2.3", "2026년 12월 8일", ["줄바꿈과 가독성 정리, 브리핑 문장을 한 줄씩", "이름이 같은 종목은 증권사로 구분"]], ["v2.2", "2026년 12월 8일", ["펀드·월말 1주 기능 제거, 주식/예수금 분리", "캡처 버튼 아래 안내 문구 정리"]], ["v2.1", "2026년 12월 8일", ["하단 탭바와 좌우로 밀어서 넘기기", "홈에 브리핑·총자산·수익 흐름", "브리핑 읽어주기, PIN 한 번만 입력", "개선 요청 버튼 중복 전송 방지"]]];const b=document.getElementById('unBtn');if(!b)return;
+<script>(function(){const N=[["v3.0", "2026년 12월 9일", ["시세·브리핑은 한 번 받으면 저장해 두고, 서버에서 새로 바뀌는 시각(장중 매시, 브리핑·추천 시각)이 지났을 때만 다시 받아요. 같은 내용을 반복해서 받지 않아 시작이 빨라져요", "오늘 이미 만든 AI 브리핑은 다시 만들지 않고 바로 보여줘서 시작이 빨라지고, 브리핑 듣기도 바로 돼요", "관심 종목을 국장·미장으로 나눠 미장도 추천해요 (미국 장 마감 뒤)", "관심 종목마다 적정 매수 범위(예: 20,000원~25,000원)와 목표·손절 기준을 보여줘요", "관심 종목 뉴스 점수: 이미 지난 호재보다 다가올 호재(일정이 정해진 실적·출시·계약 등)에 더 높은 점수를 줘요", "관심 종목마다 추천 이유가 보이는 그래프(고점 → 저점 → 반등)를 보여줘요", "관심 종목 대상을 코스피 상위 120개·코스닥 상위 80개로 넓혔어요", "관심 종목은 신뢰도 상(80점 이상)만 추천해요", "관심 종목 추천을 새 방식으로 바꿨어요. 내렸다가 반등을 시작한 종목에 거래량·장기 추세·최근 뉴스(AI 판정)를 더해 점수(신뢰도 상/중/하)와 추천 이유를 보여줘요. 성적표는 오늘부터 새로 집계해요", "음성 브리핑에서 '원/달러'를 '원달러'로 읽어요", "시작 화면에 지금 하는 일과 진행률(%) 막대를 보여줘요", "시작 화면에서 AI 브리핑과 음성까지 미리 준비해서, 홈이 뜨자마자 '브리핑 듣기'를 누르면 바로 들려요", "시작 화면에서 오늘 브리핑까지 불러온 뒤 홈으로 넘어가도록 변경", "앱을 열면 마지막으로 본 화면을 바로 보여주고 뒤에서 최신 시세로 새로고침해서 시작이 빨라졌어요", "AI 브리핑·캡처 불러오기가 새 구조에서도 정상 동작하도록 수정", "로그인 버튼에 '코드 보내는 중...' 표시, 테마 아래 라이트 모드 안내 추가", "고품질 AI 목소리가 로그인 뒤에도 다시 불러와지도록 수정", "앱이 GitHub에서 바로 열리도록 구조 변경: 첫 화면이 더 빨리 뜨고 라이트 모드가 폰 설정과 상관없이 제대로 적용돼요", "업데이트 공지와 업데이트 노트 추가", "그래프 기간을 일·주·월·년 각각 최근 7칸으로 바꾸고, 아래에 '6일 전 … 오늘' 표시", "시작 화면 효과를 가볍게 바꿔 일부 폰에서 먹통되던 문제 해결", "음성 브리핑에서 큰 숫자·퍼센트를 자연스럽게 읽도록 개선", "앱이 뜨자마자 '브리핑 듣기'를 눌러도 불러올 때까지 기다렸다가 읽기"]], ["v2.8", "2026년 12월 8일", ["고품질 AI 목소리(여성·남성 HD) 추가", "다크/라이트 모드 선택", "하단 탭 아이콘을 컬러로 변경", "화면 넘김 효과 8가지와 팔락 소리 추가", "시작 화면 디자인 개선"]], ["v2.5", "2026년 12월 8일", ["브리핑을 국장 개장·미장 개장 두 개로 분리", "캡처할 때 증권사가 안 보이거나 애매한 값은 직접 확인 후 반영", "음성 브리핑 목소리·속도·높낮이 설정"]], ["v2.3", "2026년 12월 8일", ["줄바꿈과 가독성 정리, 브리핑 문장을 한 줄씩", "이름이 같은 종목은 증권사로 구분"]], ["v2.2", "2026년 12월 8일", ["펀드·월말 1주 기능 제거, 주식/예수금 분리", "캡처 버튼 아래 안내 문구 정리"]], ["v2.1", "2026년 12월 8일", ["하단 탭바와 좌우로 밀어서 넘기기", "홈에 브리핑·총자산·수익 흐름", "브리핑 읽어주기, PIN 한 번만 입력", "개선 요청 버튼 중복 전송 방지"]]];const b=document.getElementById('unBtn');if(!b)return;
  document.getElementById('unSub').textContent='지금 버전 '+N[0][0]+' · '+N[0][1]+'. 버전이 바뀔 때마다 무엇이 달라졌는지 볼 수 있어요.';
  let seen='';try{seen=localStorage.getItem('notes-seen')||''}catch(e){}if(seen!==N[0][0])b.innerHTML='📝 업데이트 노트 보기 <span style="background:var(--up);color:#fff;border-radius:999px;padding:1px 7px;font-size:11px;margin-left:4px">NEW</span>';
  b.onclick=()=>{const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
