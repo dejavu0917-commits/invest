@@ -203,7 +203,8 @@ window.__ld=(t,a,b)=>{const e=document.getElementById("ldTip");if(e&&t)e.textCon
           · 고점보다 7% 이상 내렸다가 2~4일 연속 반등한 종목만 후보<br>
           · 반등 모양·거래량·장기 추세·20일선 회복으로 최대 60점<br>
           · 최근 3일 뉴스 AI 판정으로 최대 40점: 다가올 호재 > 막 나온 호재 > 지난 호재 (악재면 제외)<br>
-          · <b>80점 이상(신뢰도 상)만 추천</b>, 없으면 "오늘은 없음"<br>
+          · 추천 강도: 🟢 강함 80점+ · 🟡 보통 70~79 · ⚪ 약함 60~69<br>
+          · <b>강함만 정식 추천</b>, 없는 날은 최고점 1개를 참고로 (강함이 아닌 이유 함께)<br>
           · 약세장에는 최대 2개까지만<br>
           · 💰 적정 매수 범위: 이 가격까지는 사도 괜찮은 구간 (목표·손절 기준 함께 표시)</div>
         <div class="sh"><h2>오늘의 관심 종목</h2><span id="pkAt"></span></div>
@@ -612,25 +613,28 @@ function renderPicks(all){
   if(!P.kr&&!P.us){$('pkSec').hidden=true;try{renderScore(null)}catch(e){}return}
   $('pkSec').hidden=false;
   let w=pkSel||(P.kr?'kr':'us');const o=P[w];
-  document.querySelectorAll('[data-pk]').forEach(b=>{const k=b.dataset.pk,d=P[k];b.classList.toggle('on',k===w);b.innerHTML=(k==='us'?'🇺🇸 미장':'🇰🇷 국장')+'<small>'+(d?(d.list.length?d.list.length+'개 추천':'오늘은 없음'):'아직 없음')+'</small>'});
+  document.querySelectorAll('[data-pk]').forEach(b=>{const k=b.dataset.pk,d=P[k];b.classList.toggle('on',k===w);b.innerHTML=(k==='us'?'🇺🇸 미장':'🇰🇷 국장')+'<small>'+(d?(d.list.length?'강함 '+d.list.length+'개':d.best?'최고점 '+d.best.score+'점 · '+(d.best.strength||''):'오늘은 없음'):'아직 없음')+'</small>'});
   try{renderScore(o&&o.score,o&&o.since,w==='us'?pkMoney({cur:'USD'}):null)}catch(e){}
   if(!o){$('pkAt').textContent='';$('pk').innerHTML='<div class="sub" style="padding:8px 0">'+(w==='us'?'미장 추천은 미국 장 마감 뒤(한국시간 오전 6시 30분쯤, 서머타임 땐 5시 30분쯤) 골라요.':'국장 추천은 평일 아침 9시 5분과 장 마감 뒤에 골라요.')+'</div>';return}
   const sg=n=>(n>0?'+':'')+n+'%',cl=n=>n>0?'up':n<0?'down':'mute';
-  const gc=g=>g==='상'?'#2fd38a':g==='중'?'#f5c518':'#9aa0a6';
+  const st=x=>x.strength||(x.score>=80?'강함':x.score>=70?'보통':'약함'),gc=g=>g==='강함'?'#2fd38a':g==='보통'?'#f5c518':'#9aa0a6',gi=g=>g==='강함'?'🟢':g==='보통'?'🟡':'⚪';
   const nc=v=>v==='호재'?'up':v==='악재'?'down':'mute';
   $('pkAt').textContent=o.basis?(+o.basis.slice(5,7))+'월 '+(+o.basis.slice(8))+'일 '+(w==='us'?'미국 종가 ':'')+'기준':'';
   const head=o.note?`<div class="sub" style="padding:8px 0">${esc(o.note)}</div>`:'';
-  $('pk').innerHTML=head+o.list.map((x,i)=>{const M=pkMoney(x),b=x.buy;
+  const isBest=!o.list.length&&!!o.best,L=o.list.length?o.list:(o.best?[o.best]:[]);
+  $('pk').innerHTML=head+L.map((x,i)=>{const M=pkMoney(x),b=x.buy;
     const zone=b?(x.p<b.lo?['범위 아래','mute','저점에 가까워요. 손절 기준을 꼭 함께 보세요']:x.p<=b.hi?['범위 안','up','지금 가격대가 적정 범위 안이에요']:['범위 위','down','이미 범위를 넘었어요. 추격 매수보다 범위로 내려올 때를 기다리는 게 나아요']):null;
     return `<div style="padding:11px 0;${i||o.note?'border-top:1px solid var(--line)':''}">
-    <div style="display:flex;justify-content:space-between;gap:10px"><div style="flex:1;min-width:0"><b>${i+1}. ${esc(x.name)}</b> <span class="sub">${esc(x.code)}</span>
-      <div style="margin-top:4px"><span style="display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;color:#111;background:${gc(x.grade)}">신뢰도 ${esc(x.grade)} · ${x.score}점 / 100점</span>${x.cnt?' '+cntBadge(x.cnt):''}</div></div>
+    ${isBest?`<div class="sub" style="font-size:12.5px;margin-bottom:6px">🏅 <b style="color:var(--ink)">오늘의 최고점 · 참고용</b> (정식 추천 아님, 성적표 미집계)</div>`:''}
+    <div style="display:flex;justify-content:space-between;gap:10px"><div style="flex:1;min-width:0"><b>${isBest?'':(i+1)+'. '}${esc(x.name)}</b> <span class="sub">${esc(x.code)}</span>
+      <div style="margin-top:4px"><span style="display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;color:#111;background:${gc(st(x))}">${gi(st(x))} 추천 강도 ${esc(st(x))} · ${x.score}점 / 100점</span>${x.cnt?' '+cntBadge(x.cnt):''}</div></div>
       <div style="flex:none;text-align:right;white-space:nowrap;font-size:15px"><b class="num">${M(x.p)}</b><div class="${cl(x.r1)}" style="font-size:13px">${sg(x.r1)}</div></div></div>
     ${b?`<div style="margin-top:8px;padding:9px 10px;border-radius:12px;background:var(--line);font-size:13px;line-height:1.6">
       <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><span>💰 <b>적정 매수 범위</b></span><b class="num">${M(b.lo)} ~ ${M(b.hi)}</b></div>
       <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><span>현재가 ${M(x.p)}</span><b class="${zone[1]}">${zone[0]}</b></div>
       <div class="sub" style="font-size:12px">${zone[2]}</div>
       <div class="sub" style="font-size:12px;margin-top:2px">🎯 목표(직전 고점) ${M(b.target)} · 🛑 손절 기준(저점 -3%) ${M(b.stop)}</div></div>`:''}
+    ${isBest&&Array.isArray(x.miss)&&x.miss.length?`<div style="margin-top:8px;font-size:13px;line-height:1.55"><b>강함이 아닌 이유</b><br>${x.miss.map(m=>'· '+esc(m)).join('<br>')}</div>`:''}
     <div class="sub" style="margin-top:6px;line-height:1.55">${(x.why||[]).map(w=>'· '+esc(w)).join('<br>')}<br>· 뉴스: <b class="${nc(x.news)}">${esc(x.news||'없음')}${x.kind&&x.kind!==x.news&&x.kind!=='없음'?' ('+esc({다가올:'다가올 호재',최신:'막 나온 소식',지난:'지난 소식',소문:'소문·기대'}[x.kind]||x.kind)+')':''}</b>${x.trig?' - '+esc(x.trig):''}</div>${pickChart(x,M)}</div>`}).join('')+
     `<div class="sub" style="margin-top:8px">적정 매수 범위는 손절 기준(저점 -3%) 대비 목표(직전 고점)까지 기대 수익이 위험의 1.5배 이상 되는 가격대예요. ${w==='us'?'미국 장 마감 뒤 새로 골라요.':'평일 아침과 장 마감 뒤 새로 골라요.'} 참고용 조건 검색일 뿐 매수 추천이나 투자 조언이 아니에요.</div>`;
 }
@@ -1075,7 +1079,7 @@ boot();
 </script>
 
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){})</script>
-<script>(function(){const N=[["v3.0", "2026년 12월 9일", ["AI 브리핑과 브리핑 음성이 열 때마다 다시 만들어지던 문제를 고쳤어요 (한 번 만들면 폰 저장소에 보관)", "다시 열거나 새로고침할 때 이미 받은 시세·AI 브리핑·목소리 목록·음성을 그대로 써서 시작 화면이 거의 바로 넘어가요", "시세·브리핑은 한 번 받으면 저장해 두고, 서버에서 새로 바뀌는 시각(장중 매시, 브리핑·추천 시각)이 지났을 때만 다시 받아요. 같은 내용을 반복해서 받지 않아 시작이 빨라져요", "오늘 이미 만든 AI 브리핑은 다시 만들지 않고 바로 보여줘서 시작이 빨라지고, 브리핑 듣기도 바로 돼요", "관심 종목을 국장·미장으로 나눠 미장도 추천해요 (미국 장 마감 뒤)", "관심 종목마다 적정 매수 범위(예: 20,000원~25,000원)와 목표·손절 기준을 보여줘요", "관심 종목 뉴스 점수: 이미 지난 호재보다 다가올 호재(일정이 정해진 실적·출시·계약 등)에 더 높은 점수를 줘요", "관심 종목마다 추천 이유가 보이는 그래프(고점 → 저점 → 반등)를 보여줘요", "관심 종목 대상을 코스피 상위 120개·코스닥 상위 80개로 넓혔어요", "관심 종목은 신뢰도 상(80점 이상)만 추천해요", "관심 종목 추천을 새 방식으로 바꿨어요. 내렸다가 반등을 시작한 종목에 거래량·장기 추세·최근 뉴스(AI 판정)를 더해 점수(신뢰도 상/중/하)와 추천 이유를 보여줘요. 성적표는 오늘부터 새로 집계해요", "음성 브리핑에서 '원/달러'를 '원달러'로 읽어요", "시작 화면에 지금 하는 일과 진행률(%) 막대를 보여줘요", "시작 화면에서 AI 브리핑과 음성까지 미리 준비해서, 홈이 뜨자마자 '브리핑 듣기'를 누르면 바로 들려요", "시작 화면에서 오늘 브리핑까지 불러온 뒤 홈으로 넘어가도록 변경", "앱을 열면 마지막으로 본 화면을 바로 보여주고 뒤에서 최신 시세로 새로고침해서 시작이 빨라졌어요", "AI 브리핑·캡처 불러오기가 새 구조에서도 정상 동작하도록 수정", "로그인 버튼에 '코드 보내는 중...' 표시, 테마 아래 라이트 모드 안내 추가", "고품질 AI 목소리가 로그인 뒤에도 다시 불러와지도록 수정", "앱이 GitHub에서 바로 열리도록 구조 변경: 첫 화면이 더 빨리 뜨고 라이트 모드가 폰 설정과 상관없이 제대로 적용돼요", "업데이트 공지와 업데이트 노트 추가", "그래프 기간을 일·주·월·년 각각 최근 7칸으로 바꾸고, 아래에 '6일 전 … 오늘' 표시", "시작 화면 효과를 가볍게 바꿔 일부 폰에서 먹통되던 문제 해결", "음성 브리핑에서 큰 숫자·퍼센트를 자연스럽게 읽도록 개선", "앱이 뜨자마자 '브리핑 듣기'를 눌러도 불러올 때까지 기다렸다가 읽기"]], ["v2.8", "2026년 12월 8일", ["고품질 AI 목소리(여성·남성 HD) 추가", "다크/라이트 모드 선택", "하단 탭 아이콘을 컬러로 변경", "화면 넘김 효과 8가지와 팔락 소리 추가", "시작 화면 디자인 개선"]], ["v2.5", "2026년 12월 8일", ["브리핑을 국장 개장·미장 개장 두 개로 분리", "캡처할 때 증권사가 안 보이거나 애매한 값은 직접 확인 후 반영", "음성 브리핑 목소리·속도·높낮이 설정"]], ["v2.3", "2026년 12월 8일", ["줄바꿈과 가독성 정리, 브리핑 문장을 한 줄씩", "이름이 같은 종목은 증권사로 구분"]], ["v2.2", "2026년 12월 8일", ["펀드·월말 1주 기능 제거, 주식/예수금 분리", "캡처 버튼 아래 안내 문구 정리"]], ["v2.1", "2026년 12월 8일", ["하단 탭바와 좌우로 밀어서 넘기기", "홈에 브리핑·총자산·수익 흐름", "브리핑 읽어주기, PIN 한 번만 입력", "개선 요청 버튼 중복 전송 방지"]]];const b=document.getElementById('unBtn');if(!b)return;
+<script>(function(){const N=[["v3.0", "2026년 12월 9일", ["관심 종목에 추천 강도(강함·보통·약함)를 붙였어요. 강함이 없는 날은 국장·미장 각각 최고점 종목 1개를 이유와 함께 참고로 보여줘요", "AI 브리핑과 브리핑 음성이 열 때마다 다시 만들어지던 문제를 고쳤어요 (한 번 만들면 폰 저장소에 보관)", "다시 열거나 새로고침할 때 이미 받은 시세·AI 브리핑·목소리 목록·음성을 그대로 써서 시작 화면이 거의 바로 넘어가요", "시세·브리핑은 한 번 받으면 저장해 두고, 서버에서 새로 바뀌는 시각(장중 매시, 브리핑·추천 시각)이 지났을 때만 다시 받아요. 같은 내용을 반복해서 받지 않아 시작이 빨라져요", "오늘 이미 만든 AI 브리핑은 다시 만들지 않고 바로 보여줘서 시작이 빨라지고, 브리핑 듣기도 바로 돼요", "관심 종목을 국장·미장으로 나눠 미장도 추천해요 (미국 장 마감 뒤)", "관심 종목마다 적정 매수 범위(예: 20,000원~25,000원)와 목표·손절 기준을 보여줘요", "관심 종목 뉴스 점수: 이미 지난 호재보다 다가올 호재(일정이 정해진 실적·출시·계약 등)에 더 높은 점수를 줘요", "관심 종목마다 추천 이유가 보이는 그래프(고점 → 저점 → 반등)를 보여줘요", "관심 종목 대상을 코스피 상위 120개·코스닥 상위 80개로 넓혔어요", "관심 종목은 신뢰도 상(80점 이상)만 추천해요", "관심 종목 추천을 새 방식으로 바꿨어요. 내렸다가 반등을 시작한 종목에 거래량·장기 추세·최근 뉴스(AI 판정)를 더해 점수(신뢰도 상/중/하)와 추천 이유를 보여줘요. 성적표는 오늘부터 새로 집계해요", "음성 브리핑에서 '원/달러'를 '원달러'로 읽어요", "시작 화면에 지금 하는 일과 진행률(%) 막대를 보여줘요", "시작 화면에서 AI 브리핑과 음성까지 미리 준비해서, 홈이 뜨자마자 '브리핑 듣기'를 누르면 바로 들려요", "시작 화면에서 오늘 브리핑까지 불러온 뒤 홈으로 넘어가도록 변경", "앱을 열면 마지막으로 본 화면을 바로 보여주고 뒤에서 최신 시세로 새로고침해서 시작이 빨라졌어요", "AI 브리핑·캡처 불러오기가 새 구조에서도 정상 동작하도록 수정", "로그인 버튼에 '코드 보내는 중...' 표시, 테마 아래 라이트 모드 안내 추가", "고품질 AI 목소리가 로그인 뒤에도 다시 불러와지도록 수정", "앱이 GitHub에서 바로 열리도록 구조 변경: 첫 화면이 더 빨리 뜨고 라이트 모드가 폰 설정과 상관없이 제대로 적용돼요", "업데이트 공지와 업데이트 노트 추가", "그래프 기간을 일·주·월·년 각각 최근 7칸으로 바꾸고, 아래에 '6일 전 … 오늘' 표시", "시작 화면 효과를 가볍게 바꿔 일부 폰에서 먹통되던 문제 해결", "음성 브리핑에서 큰 숫자·퍼센트를 자연스럽게 읽도록 개선", "앱이 뜨자마자 '브리핑 듣기'를 눌러도 불러올 때까지 기다렸다가 읽기"]], ["v2.8", "2026년 12월 8일", ["고품질 AI 목소리(여성·남성 HD) 추가", "다크/라이트 모드 선택", "하단 탭 아이콘을 컬러로 변경", "화면 넘김 효과 8가지와 팔락 소리 추가", "시작 화면 디자인 개선"]], ["v2.5", "2026년 12월 8일", ["브리핑을 국장 개장·미장 개장 두 개로 분리", "캡처할 때 증권사가 안 보이거나 애매한 값은 직접 확인 후 반영", "음성 브리핑 목소리·속도·높낮이 설정"]], ["v2.3", "2026년 12월 8일", ["줄바꿈과 가독성 정리, 브리핑 문장을 한 줄씩", "이름이 같은 종목은 증권사로 구분"]], ["v2.2", "2026년 12월 8일", ["펀드·월말 1주 기능 제거, 주식/예수금 분리", "캡처 버튼 아래 안내 문구 정리"]], ["v2.1", "2026년 12월 8일", ["하단 탭바와 좌우로 밀어서 넘기기", "홈에 브리핑·총자산·수익 흐름", "브리핑 읽어주기, PIN 한 번만 입력", "개선 요청 버튼 중복 전송 방지"]]];const b=document.getElementById('unBtn');if(!b)return;
  document.getElementById('unSub').textContent='지금 버전 '+N[0][0]+' · '+N[0][1]+'. 버전이 바뀔 때마다 무엇이 달라졌는지 볼 수 있어요.';
  let seen='';try{seen=localStorage.getItem('notes-seen')||''}catch(e){}if(seen!==N[0][0])b.innerHTML='📝 업데이트 노트 보기 <span style="background:var(--up);color:#fff;border-radius:999px;padding:1px 7px;font-size:11px;margin-left:4px">NEW</span>';
  b.onclick=()=>{const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
