@@ -865,6 +865,9 @@ function renderSells(){
   document.querySelectorAll('[data-sdel]').forEach(b=>{let armed=false;b.onclick=()=>{if(!armed){armed=true;b.textContent='한 번 더 누르면 지워요';return}const r=S.sells.find(x=>x.id===b.dataset.sdel);if(r){undoSell(r);save();render()}}});
 }
 $('addStock').onclick=()=>editStock(null);
+window.__idb=window.__idb||(()=>new Promise((res,rej)=>{try{const r=indexedDB.open('hamin-cache',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}));
+window.__idbGet=k=>window.__idb().then(d=>new Promise(res=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})).catch(()=>null);
+window.__idbPut=(k,v)=>window.__idb().then(d=>new Promise(res=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res(true);t.onerror=()=>res(false)})).catch(()=>false);
 let sampler=null;
 function aiKey(){try{const cb=curB();return today()+'|'+cb.w+'|'+((cb.b&&cb.b.at)||(cb.m&&cb.m.at)||'')}catch(e){return today()}}
 let shotMode='kp';
@@ -873,13 +876,14 @@ claude.use('sample').then(sp=>{if(!sp)return;$('aiWrap').hidden=false;
   $('aiBtn').disabled=true;$('aiBrief').textContent='브리핑을 만드는 중이에요...';
   try{const cb=curB();const r=await sp((cb.m&&cb.m.text?(cb.w==='us'?'미장 개장 브리핑: ':'국장 개장 브리핑: ')+cb.m.text+'\n':'')+'다음은 개인 투자자의 오늘 포트폴리오 요약입니다. 한국어로 2~3문장, 친근한 존댓말로 오늘의 브리핑을 써 주세요. 첫 문장은 보유 종목 각각의 신호(보유 추천/매도 추천)를 참고용이라고 밝히며 짧게 말해 주세요. 숫자는 아래 값만 쓰고 새 시세나 뉴스를 지어내지 마세요. 매수·매도를 단정하지 말고 참고용이라는 톤을 유지하세요.\n'+briefFacts.join('\n'),{modelTier:'quick',onText:({text})=>{$('aiBrief').textContent=String(text).replace(/([.!?])\s+(?=\S)/g,'$1\n')}});$('aiBrief').textContent=r.text}
   catch(e){$('aiBrief').textContent=e&&e.code==='no_key'?'AI 키가 없어 브리핑을 만들 수 없어요.':'지금은 브리핑을 만들 수 없어요.'}
-  $('aiBtn').disabled=false;try{localStorage.setItem('ai-brief',JSON.stringify({d:today(),k:aiKey(),at:Date.now(),t:$('aiBrief').textContent}))}catch(e){}
+  $('aiBtn').disabled=false;{const rec={d:today(),k:aiKey(),at:Date.now(),t:$('aiBrief').textContent};c=rec;try{localStorage.setItem('ai-brief',JSON.stringify(rec))}catch(e){}window.__idbPut('ai-brief',rec)}
   if(window.__ttsPrep)window.__ttsPrep().catch(()=>{})};
   $('aiBtn').onclick=run;$('aiBtn').textContent='브리핑 다시 받기';
   let c=null;try{c=JSON.parse(localStorage.getItem('ai-brief')||'null')}catch(e){}
   // 같은 브리핑에 대해 오늘 이미 만든 AI 브리핑이 있으면 다시 만들지 않고 바로 보여줘요 (시작이 빨라지고 음성도 미리 준비돼요)
-  const auto=()=>{const ok=c&&c.k===aiKey()&&c.t&&!/만드는 중|만들 수 없어요/.test(c.t);if(ok){$('aiBrief').textContent=c.t;if(window.__ttsPrep)window.__ttsPrep().catch(()=>{});return}run()};
-  const wait=()=>booted?auto():setTimeout(wait,150);setTimeout(wait,0);
+  const auto=async()=>{if(!(c&&c.k===aiKey())){const d=await window.__idbGet('ai-brief');if(d&&d.k)c=d}const ok=c&&c.k===aiKey()&&c.t&&!/만드는 중|만들 수 없어요/.test(c.t);if(ok){$('aiBrief').textContent=c.t;if(window.__ttsPrep)window.__ttsPrep().catch(()=>{});return}run()};
+  // 브리핑 데이터(mkt)가 들어온 뒤에 확인해야 저장된 AI 브리핑과 같은 브리핑인지 정확히 비교돼요
+  const w0=Date.now(),wait=()=>booted&&(window.__mktReady||Date.now()-w0>8000)?auto():setTimeout(wait,100);setTimeout(wait,0);
 }).catch(()=>{});
 claude.use('sample').then(async sp=>{if(!sp)return;const lim=await sp.limits().catch(()=>null);if(!lim||!lim.images)return;sampler=sp;$('uniWrap').hidden=false;$('shot').accept=lim.images.mediaTypes.join(',')}).catch(()=>{});
 $('uniBtn').onclick=()=>$('shot').click();
@@ -1020,14 +1024,17 @@ boot();
   if(vc&&Array.isArray(vc.v)&&vc.v.length){AI=vc.v;try{fill()}catch(e){}}
   let aiTry=0;const loadAI=()=>{if(aiTry>40)return;aiTry++;claude.use('account').then(a=>{acc=a;if(vc&&Array.isArray(vc.v)&&vc.v.length&&Date.now()-(+vc.at||0)<864e5){if(!AI.length)AI=vc.v;fill();idle();return null}return a.ttsVoices()}).then(v=>{if(v===null)return;AI=Array.isArray(v)?v:[];if(AI.length){try{localStorage.setItem('tts-voices',JSON.stringify({at:Date.now(),v:AI}))}catch(e){}}fill();idle();if(!AI.length)setTimeout(loadAI,5000)}).catch(()=>setTimeout(loadAI,5000))};loadAI();
   const showV=()=>{if(rr){rr.value=rate();$('ttsRateV').textContent=rate().toFixed(2)+'배'}if(pp){pp.value=pitch();$('ttsPitchV').textContent=pitch().toFixed(2)}};showV();
-  let prep=null;try{prep=JSON.parse(localStorage.getItem('tts-prep')||'null')}catch(e){}
+  // 음성 파일은 커서 localStorage(5MB)에 넣으면 저장이 실패할 수 있어요 → 폰의 큰 저장소(IndexedDB)에 둬요
+  let prep=null;try{localStorage.removeItem('tts-prep')}catch(e){}
+  const prepReady=window.__idbGet('tts-prep').then(p=>{if(p&&!prep)prep=p}).catch(()=>{});
+  const prepSave=p=>{prep=p;window.__idbPut('tts-prep',p)};
   const pkey=t=>cur()+'|'+rate()+'|'+pitch()+'|'+t;
   window.__ttsPrep=async()=>{const t0=Date.now();while((!AI.length||!acc)&&Date.now()-t0<8000)await new Promise(r=>setTimeout(r,100));
     while((!window.__mktReady||/만드는 중/.test(($('aiBrief')||{}).textContent||''))&&Date.now()-t0<60000)await new Promise(r=>setTimeout(r,150));
-    if(!isAI()||!acc)return;const t=say(),k=pkey(t);if(prep&&prep.k===k)return;
-    const b64=await acc.tts(t,cur().slice(2),rate(),pitch());prep={k,b64};try{localStorage.setItem('tts-prep',JSON.stringify(prep))}catch(e){}};
+    await prepReady;if(!isAI()||!acc)return;const t=say(),k=pkey(t);if(prep&&prep.k===k)return;
+    const b64=await acc.tts(t,cur().slice(2),rate(),pitch());prepSave({k,b64})};
   const speak=async(text,onEnd)=>{stop();
-    if(isAI()&&acc){loading=true;try{const k=pkey(text),b64=prep&&prep.k===k?prep.b64:await acc.tts(text,cur().slice(2),rate(),pitch());if(!loading)return;loading=false;if(!(prep&&prep.k===k)){prep={k,b64};try{localStorage.setItem('tts-prep',JSON.stringify(prep))}catch(e){}}
+    if(isAI()&&acc){loading=true;try{await prepReady;const k=pkey(text),b64=prep&&prep.k===k?prep.b64:await acc.tts(text,cur().slice(2),rate(),pitch());if(!loading)return;loading=false;if(!(prep&&prep.k===k))prepSave({k,b64});
         audio=new Audio('data:audio/mp3;base64,'+b64);audio.onended=onEnd;audio.onerror=onEnd;await audio.play();return}
       catch(e){loading=false;const m=String(e&&e.message||'');note((/[가-힣]/.test(m)?m+' ':'AI 목소리를 재생하지 못했어요. ')+'폰 기본 목소리로 대신 읽어요.')}}
     if(!ss){onEnd();return}const u=window.__ttsU(text);u.onend=onEnd;u.onerror=onEnd;ss.speak(u)};
@@ -1068,7 +1075,7 @@ boot();
 </script>
 
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){})</script>
-<script>(function(){const N=[["v3.0", "2026년 12월 9일", ["다시 열거나 새로고침할 때 이미 받은 시세·AI 브리핑·목소리 목록·음성을 그대로 써서 시작 화면이 거의 바로 넘어가요", "시세·브리핑은 한 번 받으면 저장해 두고, 서버에서 새로 바뀌는 시각(장중 매시, 브리핑·추천 시각)이 지났을 때만 다시 받아요. 같은 내용을 반복해서 받지 않아 시작이 빨라져요", "오늘 이미 만든 AI 브리핑은 다시 만들지 않고 바로 보여줘서 시작이 빨라지고, 브리핑 듣기도 바로 돼요", "관심 종목을 국장·미장으로 나눠 미장도 추천해요 (미국 장 마감 뒤)", "관심 종목마다 적정 매수 범위(예: 20,000원~25,000원)와 목표·손절 기준을 보여줘요", "관심 종목 뉴스 점수: 이미 지난 호재보다 다가올 호재(일정이 정해진 실적·출시·계약 등)에 더 높은 점수를 줘요", "관심 종목마다 추천 이유가 보이는 그래프(고점 → 저점 → 반등)를 보여줘요", "관심 종목 대상을 코스피 상위 120개·코스닥 상위 80개로 넓혔어요", "관심 종목은 신뢰도 상(80점 이상)만 추천해요", "관심 종목 추천을 새 방식으로 바꿨어요. 내렸다가 반등을 시작한 종목에 거래량·장기 추세·최근 뉴스(AI 판정)를 더해 점수(신뢰도 상/중/하)와 추천 이유를 보여줘요. 성적표는 오늘부터 새로 집계해요", "음성 브리핑에서 '원/달러'를 '원달러'로 읽어요", "시작 화면에 지금 하는 일과 진행률(%) 막대를 보여줘요", "시작 화면에서 AI 브리핑과 음성까지 미리 준비해서, 홈이 뜨자마자 '브리핑 듣기'를 누르면 바로 들려요", "시작 화면에서 오늘 브리핑까지 불러온 뒤 홈으로 넘어가도록 변경", "앱을 열면 마지막으로 본 화면을 바로 보여주고 뒤에서 최신 시세로 새로고침해서 시작이 빨라졌어요", "AI 브리핑·캡처 불러오기가 새 구조에서도 정상 동작하도록 수정", "로그인 버튼에 '코드 보내는 중...' 표시, 테마 아래 라이트 모드 안내 추가", "고품질 AI 목소리가 로그인 뒤에도 다시 불러와지도록 수정", "앱이 GitHub에서 바로 열리도록 구조 변경: 첫 화면이 더 빨리 뜨고 라이트 모드가 폰 설정과 상관없이 제대로 적용돼요", "업데이트 공지와 업데이트 노트 추가", "그래프 기간을 일·주·월·년 각각 최근 7칸으로 바꾸고, 아래에 '6일 전 … 오늘' 표시", "시작 화면 효과를 가볍게 바꿔 일부 폰에서 먹통되던 문제 해결", "음성 브리핑에서 큰 숫자·퍼센트를 자연스럽게 읽도록 개선", "앱이 뜨자마자 '브리핑 듣기'를 눌러도 불러올 때까지 기다렸다가 읽기"]], ["v2.8", "2026년 12월 8일", ["고품질 AI 목소리(여성·남성 HD) 추가", "다크/라이트 모드 선택", "하단 탭 아이콘을 컬러로 변경", "화면 넘김 효과 8가지와 팔락 소리 추가", "시작 화면 디자인 개선"]], ["v2.5", "2026년 12월 8일", ["브리핑을 국장 개장·미장 개장 두 개로 분리", "캡처할 때 증권사가 안 보이거나 애매한 값은 직접 확인 후 반영", "음성 브리핑 목소리·속도·높낮이 설정"]], ["v2.3", "2026년 12월 8일", ["줄바꿈과 가독성 정리, 브리핑 문장을 한 줄씩", "이름이 같은 종목은 증권사로 구분"]], ["v2.2", "2026년 12월 8일", ["펀드·월말 1주 기능 제거, 주식/예수금 분리", "캡처 버튼 아래 안내 문구 정리"]], ["v2.1", "2026년 12월 8일", ["하단 탭바와 좌우로 밀어서 넘기기", "홈에 브리핑·총자산·수익 흐름", "브리핑 읽어주기, PIN 한 번만 입력", "개선 요청 버튼 중복 전송 방지"]]];const b=document.getElementById('unBtn');if(!b)return;
+<script>(function(){const N=[["v3.0", "2026년 12월 9일", ["AI 브리핑과 브리핑 음성이 열 때마다 다시 만들어지던 문제를 고쳤어요 (한 번 만들면 폰 저장소에 보관)", "다시 열거나 새로고침할 때 이미 받은 시세·AI 브리핑·목소리 목록·음성을 그대로 써서 시작 화면이 거의 바로 넘어가요", "시세·브리핑은 한 번 받으면 저장해 두고, 서버에서 새로 바뀌는 시각(장중 매시, 브리핑·추천 시각)이 지났을 때만 다시 받아요. 같은 내용을 반복해서 받지 않아 시작이 빨라져요", "오늘 이미 만든 AI 브리핑은 다시 만들지 않고 바로 보여줘서 시작이 빨라지고, 브리핑 듣기도 바로 돼요", "관심 종목을 국장·미장으로 나눠 미장도 추천해요 (미국 장 마감 뒤)", "관심 종목마다 적정 매수 범위(예: 20,000원~25,000원)와 목표·손절 기준을 보여줘요", "관심 종목 뉴스 점수: 이미 지난 호재보다 다가올 호재(일정이 정해진 실적·출시·계약 등)에 더 높은 점수를 줘요", "관심 종목마다 추천 이유가 보이는 그래프(고점 → 저점 → 반등)를 보여줘요", "관심 종목 대상을 코스피 상위 120개·코스닥 상위 80개로 넓혔어요", "관심 종목은 신뢰도 상(80점 이상)만 추천해요", "관심 종목 추천을 새 방식으로 바꿨어요. 내렸다가 반등을 시작한 종목에 거래량·장기 추세·최근 뉴스(AI 판정)를 더해 점수(신뢰도 상/중/하)와 추천 이유를 보여줘요. 성적표는 오늘부터 새로 집계해요", "음성 브리핑에서 '원/달러'를 '원달러'로 읽어요", "시작 화면에 지금 하는 일과 진행률(%) 막대를 보여줘요", "시작 화면에서 AI 브리핑과 음성까지 미리 준비해서, 홈이 뜨자마자 '브리핑 듣기'를 누르면 바로 들려요", "시작 화면에서 오늘 브리핑까지 불러온 뒤 홈으로 넘어가도록 변경", "앱을 열면 마지막으로 본 화면을 바로 보여주고 뒤에서 최신 시세로 새로고침해서 시작이 빨라졌어요", "AI 브리핑·캡처 불러오기가 새 구조에서도 정상 동작하도록 수정", "로그인 버튼에 '코드 보내는 중...' 표시, 테마 아래 라이트 모드 안내 추가", "고품질 AI 목소리가 로그인 뒤에도 다시 불러와지도록 수정", "앱이 GitHub에서 바로 열리도록 구조 변경: 첫 화면이 더 빨리 뜨고 라이트 모드가 폰 설정과 상관없이 제대로 적용돼요", "업데이트 공지와 업데이트 노트 추가", "그래프 기간을 일·주·월·년 각각 최근 7칸으로 바꾸고, 아래에 '6일 전 … 오늘' 표시", "시작 화면 효과를 가볍게 바꿔 일부 폰에서 먹통되던 문제 해결", "음성 브리핑에서 큰 숫자·퍼센트를 자연스럽게 읽도록 개선", "앱이 뜨자마자 '브리핑 듣기'를 눌러도 불러올 때까지 기다렸다가 읽기"]], ["v2.8", "2026년 12월 8일", ["고품질 AI 목소리(여성·남성 HD) 추가", "다크/라이트 모드 선택", "하단 탭 아이콘을 컬러로 변경", "화면 넘김 효과 8가지와 팔락 소리 추가", "시작 화면 디자인 개선"]], ["v2.5", "2026년 12월 8일", ["브리핑을 국장 개장·미장 개장 두 개로 분리", "캡처할 때 증권사가 안 보이거나 애매한 값은 직접 확인 후 반영", "음성 브리핑 목소리·속도·높낮이 설정"]], ["v2.3", "2026년 12월 8일", ["줄바꿈과 가독성 정리, 브리핑 문장을 한 줄씩", "이름이 같은 종목은 증권사로 구분"]], ["v2.2", "2026년 12월 8일", ["펀드·월말 1주 기능 제거, 주식/예수금 분리", "캡처 버튼 아래 안내 문구 정리"]], ["v2.1", "2026년 12월 8일", ["하단 탭바와 좌우로 밀어서 넘기기", "홈에 브리핑·총자산·수익 흐름", "브리핑 읽어주기, PIN 한 번만 입력", "개선 요청 버튼 중복 전송 방지"]]];const b=document.getElementById('unBtn');if(!b)return;
  document.getElementById('unSub').textContent='지금 버전 '+N[0][0]+' · '+N[0][1]+'. 버전이 바뀔 때마다 무엇이 달라졌는지 볼 수 있어요.';
  let seen='';try{seen=localStorage.getItem('notes-seen')||''}catch(e){}if(seen!==N[0][0])b.innerHTML='📝 업데이트 노트 보기 <span style="background:var(--up);color:#fff;border-radius:999px;padding:1px 7px;font-size:11px;margin-left:4px">NEW</span>';
  b.onclick=()=>{const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
