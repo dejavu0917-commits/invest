@@ -114,6 +114,13 @@ input,select{font:inherit;font-size:16px;min-height:42px;padding:0 10px;border-r
 .news{display:grid;gap:8px;margin:0 0 12px;padding:0;list-style:none;font-size:14px}
 .news a{color:var(--ink)}
 .brief ul.news li{display:block}
+#brief{list-style:none;margin:0;padding:0}
+.brief li.pbx{display:block}
+.pbx{border:1px solid var(--line);border-radius:14px;padding:14px;background:color-mix(in srgb,var(--ink) 4%,transparent);font-size:15px;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+.pbx .pl{font-size:13px;color:var(--mute)}.pbx .pt{font-size:24px;font-weight:700;margin:2px 0}
+.pbx .pdv{height:1px;background:var(--line);margin:12px 0 10px}
+.pst{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;background:var(--bg,transparent)}
+.pst .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}.pst .pp{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px;flex-wrap:wrap}
 .dot{width:10px;height:10px;border-radius:50%;margin-top:7px;background:var(--mute)}
 .saved{font-size:13px;color:var(--mute);margin-top:4px;min-height:20px}
 .gate{min-height:100svh;display:grid;place-items:center;padding:24px 16px;position:relative;overflow:hidden;background:radial-gradient(90% 55% at 50% -5%,color-mix(in srgb,var(--nh) 30%,transparent),transparent 70%),radial-gradient(70% 45% at 105% 105%,color-mix(in srgb,var(--kp) 16%,transparent),transparent 70%),var(--bg)}
@@ -171,7 +178,7 @@ window.__ld=(t,a,b)=>{const e=document.getElementById("ldTip");if(e&&t)e.textCon
         
         <div id="mkt"></div><button id="ttsBtn" class="ttsb" hidden>🔊 브리핑 듣기</button><div id="aiSig" style="font-size:15px;line-height:1.7;margin:4px 0 12px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--ink) 6%,transparent)"></div>
         <ul id="brief"></ul>
-        <div id="aiBrief" class="why sents" style="font-size:15px;color:var(--ink)"></div>
+        <div id="aiBrief" class="why sents" style="font-size:15px;color:var(--ink)" hidden></div>
         <div class="acts" id="aiWrap" hidden><button id="aiBtn">AI 한 줄 브리핑 받기</button></div>
       </div>
       <div class="panel" style="margin-top:14px">
@@ -323,9 +330,7 @@ window.claude=(function(){
     g.style.cssText='position:fixed;inset:0;z-index:60';
     document.querySelector('.wrap').hidden=false;L('오늘 시세와 브리핑을 불러오는 중이에요',20,45);
     unlock();await Promise.race([refresh(),sl(12000)]);
-    try{const t0=Date.now();L('AI 브리핑을 확인하는 중이에요',45,72);
-      while(Date.now()-t0<45000){const a=$('aiBrief'),w=$('aiWrap');if(!a||(a.textContent.trim()&&!/만드는 중/.test(a.textContent)))break;
-        if(/만드는 중/.test(a.textContent))L('AI 브리핑을 만드는 중이에요',45,72);if(w&&w.hidden&&Date.now()-t0>3000)break;await sl(150)}
+    try{
       if(window.__ttsPrep){L('브리핑 음성을 준비하는 중이에요',72,97);await Promise.race([window.__ttsPrep(),sl(25000)])}}catch(e){}
     L('준비 완료',100,100);await sl(200);
     g.hidden=true;g.style.cssText=''}
@@ -711,14 +716,16 @@ function renderBrief(tot,gain,paid){
   const wd='일월화수목금토';const n=new Date();
   $('bDate').textContent=(n.getMonth()+1)+'월 '+n.getDate()+'일('+wd[n.getDay()]+') · '+marketState();
   const items=[];briefFacts=[];
-  items.push(['var(--ink)',`<div class="bi-h"><b>총 평가금액</b></div><div class="bi-p num">${won(tot)}</div><div class="bi-s num">넣은 돈 대비 <span class="${cls(gain)}">${gain>=0?'+':''}${won(gain)} (${paid?pct(gain/paid):'0%'})</span></div>`]);
+  // 큰 상자 하나에 총 평가금액 · 보유 종목(작은 상자) · 익절·손절 점검을 모아 보여줘요
+  const totH=`<div class="pl">총 평가금액</div><div class="pt num">${won(tot)}</div><div class="pl num">넣은 돈 대비 <span class="${cls(gain)}">${gain>=0?'+':''}${won(gain)} (${paid?pct(gain/paid):'0%'})</span></div>`,stH=[];let ckH='';
   briefFacts.push('총 평가 '+won(tot)+', 손익 '+won(gain));
   S.stocks.forEach(st=>{
     const g=signal(st),q=st.code&&live[st.code];
     const dupN=S.stocks.filter(x=>x.name===st.name).length>1,nm=(dupN&&st.broker?shortB(st.broker)+' ':'')+st.name;
     const day=q&&q.chg!=null?`오늘 <span class="num ${cls(q.chg)}">${q.chg>0?'▲':q.chg<0?'▼':''}${Math.abs(q.chg).toFixed(2)}%</span> · `:'';
     const col=g.color==='up'?'var(--up)':g.color==='down'?'var(--down)':'var(--mute)';
-    items.push([col,`<div class="bi-h"><b>${esc(nm)}</b><span class="stamp ${g.color}">${esc(g.label)}</span></div><div class="bi-p num">${won(g.cur)}</div><div class="bi-s num">${day}수익 <span class="${cls(g.ret)}">${pct(g.ret)}</span></div>`]);
+    const mc=metaChips(st.code);
+    stH.push(`<div class="pst"><div class="ph"><div style="min-width:0"><b>${esc(nm)}</b>${mc?`<div style="margin-top:3px">${mc}</div>`:''}</div><span class="stamp ${g.color}" style="flex:none">${esc(g.label)}</span></div><div class="pp"><b class="num" style="font-size:17px">${won(g.cur)}</b><span class="num" style="font-size:13px">${day}수익 <span class="${cls(g.ret)}">${pct(g.ret)}</span></span></div></div>`);
     briefFacts.push(nm+' 현재 '+won(g.cur)+(q&&q.chg!=null?' 오늘 '+q.chg+'%':'')+', 수익률 '+pct(g.ret)+', 신호 '+g.label+' ('+g.why+')');
   });
   {const T=S.rules.target/100,L=S.rules.stop/100,sig=[];
@@ -726,15 +733,15 @@ function renderBrief(tot,gain,paid){
    S.stocks.forEach(st=>{const g=signal(st);sig.push([(st.broker?brokerName(st.broker)+' ':'')+st.name,g.label,g.color])});
    {const ck=[];S.stocks.forEach(st=>{if(st.qty>0&&st.avg>0){const g=signal(st),R=rt(st);ck.push({n:(st.broker?brokerName(st.broker)+' ':'')+st.name,r:g.ret*100,t:R.t,l:R.l,soft:isIdx(st)})}});
     const hit=ck.filter(x=>x.r>=x.t||x.r<=x.l);const fx=x=>(x.r>=0?'+':'')+x.r.toFixed(1)+'%';
-    let h='<div class="bi-h"><b>익절·손절 점검</b></div><div class="bi-s">익절 +'+S.rules.target+'% 이상 · 손절 '+S.rules.stop+'% 이하 · 참고용</div>';
+    let h='<div class="pl" style="margin-bottom:6px"><b style="color:var(--ink)">익절·손절 점검</b> · 익절 +'+S.rules.target+'% 이상 · 손절 '+S.rules.stop+'% 이하 · 참고용</div>';
     if(hit.length)h+=hit.map(x=>`<div class="sigrow" style="align-items:flex-start"><span>${esc(x.n)}${x.soft?'<br><span class="sub" style="font-size:12px">지수 ETF라 참고만</span>':''}</span><span class="num" style="flex:none;text-align:right">${fx(x)}<br><b class="${x.r>=x.t?'up':'down'}">${x.r>=x.t?'익절':'손절'} 구간</b></span></div>`).join('');
     else if(ck.length){const nx=ck.map(x=>({x,g:Math.min(x.t-x.r,x.r-x.l),up:x.t-x.r<x.r-x.l})).sort((a,b)=>a.g-b.g)[0];h+='지금은 익절·손절 구간에 닿은 게 없어요. 가장 가까운 건 '+esc(nx.x.n)+' '+fx(nx.x)+'로, '+(nx.up?'익절':'손절')+'선까지 '+nx.g.toFixed(1)+'%p 남았어요.'}
     else h+='보유 종목이 없어요.';
-    items.push(['var(--ink)',h]);briefFacts.push('익절·손절 점검: '+(hit.length?hit.map(x=>x.n+' '+fx(x)+' '+(x.r>=x.t?'익절':'손절')+' 구간').join(', '):'해당 없음'));}
+    ckH=h;briefFacts.push('익절·손절 점검: '+(hit.length?hit.map(x=>x.n+' '+fx(x)+' '+(x.r>=x.t?'익절':'손절')+' 구간').join(', '):'해당 없음'));}
    sigMap=Object.fromEntries(sig.map(([n,l])=>[n,l]));
    $('aiSig').innerHTML='<div style="margin-bottom:4px"><b>오늘의 신호</b> <span class="sub">(참고용)</span></div>'+sig.map(([n,l,c])=>`<div class="sigrow"><span>${esc(n)}</span><b class="${col(c)}" style="flex:none">${esc(l)}</b></div>`).join('');
    briefFacts.unshift('오늘의 신호(참고용): '+sig.map(([n,l])=>n+' '+l).join(', '));}
-  $('brief').innerHTML=items.map(([c,h])=>`<li><span class="dot" style="background:${c}"></span><span>${h}</span></li>`).join('');
+  $('brief').innerHTML=`<li class="pbx">${totH}${stH.length?`<div class="pdv"></div><div class="pl">보유 종목 ${stH.length}</div>${stH.join('')}`:''}<div class="pdv"></div>${ckH}</li>`;
 }
 // ---------- edit sheet ----------
 function sheet(title,fields,onSave,onDelete,okText,check){
@@ -911,7 +918,9 @@ window.__idbPut=(k,v)=>window.__idb().then(d=>new Promise(res=>{const t=d.transa
 let sampler=null;
 function aiKey(){try{const cb=curB();return today()+'|'+cb.w+'|'+((cb.b&&cb.b.at)||(cb.m&&cb.m.at)||'')}catch(e){return today()}}
 let shotMode='kp';
-claude.use('sample').then(sp=>{if(!sp)return;$('aiWrap').hidden=false;
+// AI 브리핑 글은 화면에서 뺐어요 (시장 브리핑과 오늘의 신호로 충분해서). 다시 켜려면 AI_BRIEF_ON을 true로
+const AI_BRIEF_ON=false;try{if(!AI_BRIEF_ON){localStorage.removeItem('ai-brief')}}catch(e){}
+claude.use('sample').then(sp=>{if(!sp||!AI_BRIEF_ON)return;$('aiWrap').hidden=false;
   const run=async()=>{
   $('aiBtn').disabled=true;$('aiBrief').textContent='브리핑을 만드는 중이에요...';
   try{const cb=curB();const r=await sp((cb.w==='us'?'(오늘은 미장 기준) ':'')+'다음은 개인 투자자의 오늘 포트폴리오 요약입니다. 시장 전체 이야기는 모두가 함께 보는 시장 브리핑에 따로 있으니 반복하지 말고, 이 사람의 보유 종목 이야기만 한국어로 2문장, 친근한 존댓말로 써 주세요. 첫 문장은 보유 종목 각각의 신호(보유 추천/매도 추천)를 참고용이라고 밝히며 짧게 말해 주세요. 숫자는 아래 값만 쓰고 새 시세나 뉴스를 지어내지 마세요. 매수·매도를 단정하지 말고 참고용이라는 톤을 유지하세요.\n'+briefFacts.join('\n'),{modelTier:'quick',onText:({text})=>{$('aiBrief').textContent=String(text).replace(/([.!?])\s+(?=\S)/g,'$1\n')}});$('aiBrief').textContent=r.text}
@@ -1129,7 +1138,7 @@ boot();
 </script>
 
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){})</script>
-<script>(function(){const N=[["v3.1", "2026년 12월 10일", ["브리핑 음성은 모두에게 같은 시장 브리핑만 읽어요. 처음 듣는 한 사람만 음성을 만들고 다른 사람은 그 음성을 그대로 받아요 (같은 목소리·속도 기준, 음성이 더 빨리 준비되고 사용량이 줄어요). 공유 음성은 이틀 지나면 지워요", "AI 브리핑은 시장 이야기를 반복하지 않고 내 보유 종목 이야기만 짧게 써요","네이버·구글에서 찾은 국내 연구(한국 시장은 단기 추격보다 눌림 매수가 유리, 52주 최고가 근처 종목 강세)를 백테스트로 확인해 반영했어요. 약세장(대형주 40% 미만이 120일선 위)에는 정식 추천을 쉬어요. 지난 1년 약세장 눌림은 평균 손실이었어요", "관심 종목 점수를 1년치 백테스트 결과로 바꿨어요. 내릴 때 거래량이 줄어든 눌림에 가장 높은 점수를 줘요 (지난 1년 기준 국장 기술점수 50점+ 신호의 손절·목표 매매 평균 +4.3%, 이긴 비율 68%)", "보유 종목과 관심 종목에 시장(코스피·코스닥·나스닥·뉴욕)과 업종(반도체 등)을 표시해요. 새 종목은 처음 추가하고 한두 시간 안에 채워져요", "더보기 → 설정 → 음성 브리핑에서 사용 방식을 고를 수 있어요: 미리 준비 / 누를 때 만들기 / 사용 안 함 (안 쓰면 시작이 더 빨라요)", "관리자 계정은 더보기 맨 아래에서 AI·AI 음성 사용량과 한도를 볼 수 있어요", "관심 종목마다 업종(예: 반도체, 바이오)과 무슨 회사인지 한 줄 설명을 보여줘요", "추천 그래프 아래 고점·저점·오늘 가격이 겹쳐 보이던 문제를 고쳤어요", "관심 종목에 추천 강도(강함·보통·약함)를 붙였어요. 강함이 없는 날은 국장·미장 각각 최고점 종목 1개를 이유와 함께 참고로 보여줘요", "AI 브리핑과 브리핑 음성이 열 때마다 다시 만들어지던 문제를 고쳤어요 (한 번 만들면 폰 저장소에 보관)", "다시 열거나 새로고침할 때 이미 받은 시세·AI 브리핑·목소리 목록·음성을 그대로 써서 시작 화면이 거의 바로 넘어가요", "시세·브리핑은 한 번 받으면 저장해 두고, 서버에서 새로 바뀌는 시각(장중 매시, 브리핑·추천 시각)이 지났을 때만 다시 받아요. 같은 내용을 반복해서 받지 않아 시작이 빨라져요", "오늘 이미 만든 AI 브리핑은 다시 만들지 않고 바로 보여줘서 시작이 빨라지고, 브리핑 듣기도 바로 돼요", "관심 종목을 국장·미장으로 나눠 미장도 추천해요 (미국 장 마감 뒤)", "관심 종목마다 적정 매수 범위(예: 20,000원~25,000원)와 목표·손절 기준을 보여줘요", "관심 종목 뉴스 점수: 이미 지난 호재보다 다가올 호재(일정이 정해진 실적·출시·계약 등)에 더 높은 점수를 줘요", "관심 종목마다 추천 이유가 보이는 그래프(고점 → 저점 → 반등)를 보여줘요", "관심 종목 대상을 코스피 상위 120개·코스닥 상위 80개로 넓혔어요", "관심 종목은 신뢰도 상(80점 이상)만 추천해요", "관심 종목 추천을 새 방식으로 바꿨어요. 내렸다가 반등을 시작한 종목에 거래량·장기 추세·최근 뉴스(AI 판정)를 더해 점수(신뢰도 상/중/하)와 추천 이유를 보여줘요. 성적표는 오늘부터 새로 집계해요", "음성 브리핑에서 '원/달러'를 '원달러'로 읽어요", "시작 화면에 지금 하는 일과 진행률(%) 막대를 보여줘요", "시작 화면에서 AI 브리핑과 음성까지 미리 준비해서, 홈이 뜨자마자 '브리핑 듣기'를 누르면 바로 들려요", "시작 화면에서 오늘 브리핑까지 불러온 뒤 홈으로 넘어가도록 변경", "앱을 열면 마지막으로 본 화면을 바로 보여주고 뒤에서 최신 시세로 새로고침해서 시작이 빨라졌어요", "AI 브리핑·캡처 불러오기가 새 구조에서도 정상 동작하도록 수정", "로그인 버튼에 '코드 보내는 중...' 표시, 테마 아래 라이트 모드 안내 추가", "고품질 AI 목소리가 로그인 뒤에도 다시 불러와지도록 수정", "앱이 GitHub에서 바로 열리도록 구조 변경: 첫 화면이 더 빨리 뜨고 라이트 모드가 폰 설정과 상관없이 제대로 적용돼요", "업데이트 공지와 업데이트 노트 추가", "그래프 기간을 일·주·월·년 각각 최근 7칸으로 바꾸고, 아래에 '6일 전 … 오늘' 표시", "시작 화면 효과를 가볍게 바꿔 일부 폰에서 먹통되던 문제 해결", "음성 브리핑에서 큰 숫자·퍼센트를 자연스럽게 읽도록 개선", "앱이 뜨자마자 '브리핑 듣기'를 눌러도 불러올 때까지 기다렸다가 읽기"]], ["v2.8", "2026년 12월 8일", ["고품질 AI 목소리(여성·남성 HD) 추가", "다크/라이트 모드 선택", "하단 탭 아이콘을 컬러로 변경", "화면 넘김 효과 8가지와 팔락 소리 추가", "시작 화면 디자인 개선"]], ["v2.5", "2026년 12월 8일", ["브리핑을 국장 개장·미장 개장 두 개로 분리", "캡처할 때 증권사가 안 보이거나 애매한 값은 직접 확인 후 반영", "음성 브리핑 목소리·속도·높낮이 설정"]], ["v2.3", "2026년 12월 8일", ["줄바꿈과 가독성 정리, 브리핑 문장을 한 줄씩", "이름이 같은 종목은 증권사로 구분"]], ["v2.2", "2026년 12월 8일", ["펀드·월말 1주 기능 제거, 주식/예수금 분리", "캡처 버튼 아래 안내 문구 정리"]], ["v2.1", "2026년 12월 8일", ["하단 탭바와 좌우로 밀어서 넘기기", "홈에 브리핑·총자산·수익 흐름", "브리핑 읽어주기, PIN 한 번만 입력", "개선 요청 버튼 중복 전송 방지"]]];const b=document.getElementById('unBtn');if(!b)return;
+<script>(function(){const N=[["v3.1", "2026년 12월 10일", ["홈의 AI 브리핑 글을 없앴어요. 시장 브리핑과 오늘의 신호만 보여줘서 앱이 더 빨리 열려요", "홈의 내 자산을 큰 상자 하나로 묶었어요. 총 평가금액 아래 보유 종목을 작은 상자로 나누고, 익절·손절 점검도 같은 상자 안에 보여줘요","브리핑 음성은 모두에게 같은 시장 브리핑만 읽어요. 처음 듣는 한 사람만 음성을 만들고 다른 사람은 그 음성을 그대로 받아요 (같은 목소리·속도 기준, 음성이 더 빨리 준비되고 사용량이 줄어요). 공유 음성은 이틀 지나면 지워요", "네이버·구글에서 찾은 국내 연구(한국 시장은 단기 추격보다 눌림 매수가 유리, 52주 최고가 근처 종목 강세)를 백테스트로 확인해 반영했어요. 약세장(대형주 40% 미만이 120일선 위)에는 정식 추천을 쉬어요. 지난 1년 약세장 눌림은 평균 손실이었어요", "관심 종목 점수를 1년치 백테스트 결과로 바꿨어요. 내릴 때 거래량이 줄어든 눌림에 가장 높은 점수를 줘요 (지난 1년 기준 국장 기술점수 50점+ 신호의 손절·목표 매매 평균 +4.3%, 이긴 비율 68%)", "보유 종목과 관심 종목에 시장(코스피·코스닥·나스닥·뉴욕)과 업종(반도체 등)을 표시해요. 새 종목은 처음 추가하고 한두 시간 안에 채워져요", "더보기 → 설정 → 음성 브리핑에서 사용 방식을 고를 수 있어요: 미리 준비 / 누를 때 만들기 / 사용 안 함 (안 쓰면 시작이 더 빨라요)", "관리자 계정은 더보기 맨 아래에서 AI·AI 음성 사용량과 한도를 볼 수 있어요", "관심 종목마다 업종(예: 반도체, 바이오)과 무슨 회사인지 한 줄 설명을 보여줘요", "추천 그래프 아래 고점·저점·오늘 가격이 겹쳐 보이던 문제를 고쳤어요", "관심 종목에 추천 강도(강함·보통·약함)를 붙였어요. 강함이 없는 날은 국장·미장 각각 최고점 종목 1개를 이유와 함께 참고로 보여줘요", "AI 브리핑과 브리핑 음성이 열 때마다 다시 만들어지던 문제를 고쳤어요 (한 번 만들면 폰 저장소에 보관)", "다시 열거나 새로고침할 때 이미 받은 시세·AI 브리핑·목소리 목록·음성을 그대로 써서 시작 화면이 거의 바로 넘어가요", "시세·브리핑은 한 번 받으면 저장해 두고, 서버에서 새로 바뀌는 시각(장중 매시, 브리핑·추천 시각)이 지났을 때만 다시 받아요. 같은 내용을 반복해서 받지 않아 시작이 빨라져요", "오늘 이미 만든 AI 브리핑은 다시 만들지 않고 바로 보여줘서 시작이 빨라지고, 브리핑 듣기도 바로 돼요", "관심 종목을 국장·미장으로 나눠 미장도 추천해요 (미국 장 마감 뒤)", "관심 종목마다 적정 매수 범위(예: 20,000원~25,000원)와 목표·손절 기준을 보여줘요", "관심 종목 뉴스 점수: 이미 지난 호재보다 다가올 호재(일정이 정해진 실적·출시·계약 등)에 더 높은 점수를 줘요", "관심 종목마다 추천 이유가 보이는 그래프(고점 → 저점 → 반등)를 보여줘요", "관심 종목 대상을 코스피 상위 120개·코스닥 상위 80개로 넓혔어요", "관심 종목은 신뢰도 상(80점 이상)만 추천해요", "관심 종목 추천을 새 방식으로 바꿨어요. 내렸다가 반등을 시작한 종목에 거래량·장기 추세·최근 뉴스(AI 판정)를 더해 점수(신뢰도 상/중/하)와 추천 이유를 보여줘요. 성적표는 오늘부터 새로 집계해요", "음성 브리핑에서 '원/달러'를 '원달러'로 읽어요", "시작 화면에 지금 하는 일과 진행률(%) 막대를 보여줘요", "시작 화면에서 AI 브리핑과 음성까지 미리 준비해서, 홈이 뜨자마자 '브리핑 듣기'를 누르면 바로 들려요", "시작 화면에서 오늘 브리핑까지 불러온 뒤 홈으로 넘어가도록 변경", "앱을 열면 마지막으로 본 화면을 바로 보여주고 뒤에서 최신 시세로 새로고침해서 시작이 빨라졌어요", "AI 브리핑·캡처 불러오기가 새 구조에서도 정상 동작하도록 수정", "로그인 버튼에 '코드 보내는 중...' 표시, 테마 아래 라이트 모드 안내 추가", "고품질 AI 목소리가 로그인 뒤에도 다시 불러와지도록 수정", "앱이 GitHub에서 바로 열리도록 구조 변경: 첫 화면이 더 빨리 뜨고 라이트 모드가 폰 설정과 상관없이 제대로 적용돼요", "업데이트 공지와 업데이트 노트 추가", "그래프 기간을 일·주·월·년 각각 최근 7칸으로 바꾸고, 아래에 '6일 전 … 오늘' 표시", "시작 화면 효과를 가볍게 바꿔 일부 폰에서 먹통되던 문제 해결", "음성 브리핑에서 큰 숫자·퍼센트를 자연스럽게 읽도록 개선", "앱이 뜨자마자 '브리핑 듣기'를 눌러도 불러올 때까지 기다렸다가 읽기"]], ["v2.8", "2026년 12월 8일", ["고품질 AI 목소리(여성·남성 HD) 추가", "다크/라이트 모드 선택", "하단 탭 아이콘을 컬러로 변경", "화면 넘김 효과 8가지와 팔락 소리 추가", "시작 화면 디자인 개선"]], ["v2.5", "2026년 12월 8일", ["브리핑을 국장 개장·미장 개장 두 개로 분리", "캡처할 때 증권사가 안 보이거나 애매한 값은 직접 확인 후 반영", "음성 브리핑 목소리·속도·높낮이 설정"]], ["v2.3", "2026년 12월 8일", ["줄바꿈과 가독성 정리, 브리핑 문장을 한 줄씩", "이름이 같은 종목은 증권사로 구분"]], ["v2.2", "2026년 12월 8일", ["펀드·월말 1주 기능 제거, 주식/예수금 분리", "캡처 버튼 아래 안내 문구 정리"]], ["v2.1", "2026년 12월 8일", ["하단 탭바와 좌우로 밀어서 넘기기", "홈에 브리핑·총자산·수익 흐름", "브리핑 읽어주기, PIN 한 번만 입력", "개선 요청 버튼 중복 전송 방지"]]];const b=document.getElementById('unBtn');if(!b)return;
  document.getElementById('unSub').textContent='지금 버전 '+N[0][0]+' · '+N[0][1]+'. 버전이 바뀔 때마다 무엇이 달라졌는지 볼 수 있어요.';
  let seen='';try{seen=localStorage.getItem('notes-seen')||''}catch(e){}if(seen!==N[0][0])b.innerHTML='📝 업데이트 노트 보기 <span style="background:var(--up);color:#fff;border-radius:999px;padding:1px 7px;font-size:11px;margin-left:4px">NEW</span>';
  b.onclick=()=>{const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
