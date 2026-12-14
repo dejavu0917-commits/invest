@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261215082123">
+<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261215082728">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#171513">
@@ -473,7 +473,7 @@ function editCash(){
   const host=$('sheetHost');
   const opts=b=>{const L=BROKERS.slice();if(b&&b!=='__etc'&&!L.includes(b))L.unshift(b);return '<option value="">증권사 선택</option>'+L.map(k=>`<option value="${esc(k)}"${k===b?' selected':''}>${esc(brokerName(k))}</option>`).join('')+`<option value="__etc"${b==='__etc'?' selected':''}>기타 (직접 입력)</option>`};
   const grab=()=>{const f=host.querySelector('form');rows=rows.map((r,i)=>({b:f['b'+i].value,v:f['v'+i].value,x:f['x'+i].value,c:f['c'+i].value}))};
-  const draw=()=>{host.innerHTML=`<div class="sheet"><form><h3>예수금 (계좌별)</h3><div class="sub" style="margin-bottom:4px">증권사를 고르고 주문 가능 현금을 넣어 주세요. 원화·달러를 따로 넣을 수 있어요(같은 증권사에 두 줄). 달러는 오늘 환율로 원화 환산해서 합계에 넣어요.</div>${rows.map((r,i)=>`<div style="display:grid;grid-template-columns:minmax(0,1.3fr) 64px minmax(0,1fr) auto;gap:6px;align-items:center;margin-top:8px"><select name="b${i}" aria-label="증권사">${opts(r.b)}</select><select name="c${i}" aria-label="통화"><option value="krw"${r.c!=='usd'?' selected':''}>원</option><option value="usd"${r.c==='usd'?' selected':''}>$</option></select><input name="v${i}" type="number" inputmode="decimal" step="any" placeholder="${r.c==='usd'?'금액($)':'금액(원)'}" aria-label="예수금" value="${esc(r.v||'')}"><button type="button" data-rm="${i}" aria-label="이 계좌 빼기" style="min-height:40px;padding:0 12px">✕</button><input name="x${i}" type="text" placeholder="증권사 이름" value="${esc(r.x||'')}" style="grid-column:1/4;${r.b==='__etc'?'':'display:none'}"></div>`).join('')}<div class="acts" style="justify-content:flex-start"><button type="button" data-add>+ 계좌 추가</button></div><div class="err" data-err></div><div class="acts"><button type="button" data-x>취소</button><button class="pri">저장</button></div></form></div>`;
+  const draw=()=>{host.innerHTML=`<div class="sheet"><form><h3>예수금 (계좌별)</h3><div class="sub" style="margin-bottom:4px">증권사를 고르고 주문 가능 현금을 넣어 주세요. 원화·달러를 따로 넣을 수 있어요(같은 증권사에 두 줄). 달러는 오늘 환율로 원화 환산해서 합계에 넣어요.</div>${rows.map((r,i)=>`<div style="display:grid;grid-template-columns:minmax(0,1.5fr) 54px minmax(0,1fr) auto;gap:5px;align-items:center;margin-top:8px"><select name="b${i}" aria-label="증권사">${opts(r.b)}</select><select name="c${i}" aria-label="통화"><option value="krw"${r.c!=='usd'?' selected':''}>원</option><option value="usd"${r.c==='usd'?' selected':''}>$</option></select><input name="v${i}" type="number" inputmode="decimal" step="any" placeholder="${r.c==='usd'?'금액($)':'금액(원)'}" aria-label="예수금" value="${esc(r.v||'')}"><button type="button" data-rm="${i}" aria-label="이 계좌 빼기" style="min-height:40px;padding:0 12px">✕</button><input name="x${i}" type="text" placeholder="증권사 이름" value="${esc(r.x||'')}" style="grid-column:1/4;${r.b==='__etc'?'':'display:none'}"></div>`).join('')}<div class="acts" style="justify-content:flex-start"><button type="button" data-add>+ 계좌 추가</button></div><div class="err" data-err></div><div class="acts"><button type="button" data-x>취소</button><button class="pri">저장</button></div></form></div>`;
     const f=host.querySelector('form');
     host.querySelector('[data-x]').onclick=()=>host.innerHTML='';
     host.querySelector('.sheet').onclick=e=>{if(e.target.classList.contains('sheet'))host.innerHTML=''};
@@ -642,7 +642,8 @@ function render(){
   // 증권사 이름 통일 (예전 '농협나무', '카카오증권' 등을 목록 이름으로)
   {let ch=false;S.stocks.forEach(s=>{if(s.broker){const n=normBroker(s.broker);if(n!==s.broker){s.broker=n;ch=true}}});
    if(S.cashBy){const o={};Object.entries(S.cashBy).forEach(([k,v])=>{const n=normBroker(k)||k;if(n!==k)ch=true;o[n]=(+o[n]||0)+(+v||0)});if(ch)S.cashBy=o}
-   if(ch&&!S.example)setTimeout(save,0)}
+   if(S.cashUsd){const o={};let cu=false;Object.entries(S.cashUsd).forEach(([k,v])=>{const n=normBroker(k)||k;if(n!==k){cu=true;ch=true}o[n]=Math.round(((+o[n]||0)+(+v||0))*100)/100});if(cu)S.cashUsd=o}
+   if(ch&&!S.example)setTimeout(()=>save(true),0)}
   // 계좌(증권사)마다 큰 상자, 그 안에 종목을 작은 상자로 보여줘요
   const nhGroups={};S.stocks.slice().sort((a,b)=>(curPrice(a)-a.avg)*a.qty-(curPrice(b)-b.avg)*b.qty).forEach(s=>{const k=s.broker||'';(nhGroups[k]=nhGroups[k]||[]).push(s)});
   const nhOne=s=>{
