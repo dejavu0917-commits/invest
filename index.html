@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261215112717">
+<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261215113108">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#171513">
@@ -799,7 +799,7 @@ function renderMkt(){
   const cnt=k=>f.filter(x=>x.state===k).length;
   const col=k=>k==='긍정'?'up':k==='부정'?'down':'mute';
   let h='';
-  if(f.length)h+=`<div class="sbx" style="margin-top:0"><div class="row" style="margin-bottom:4px"><b style="white-space:nowrap">시장 판정${m.t?` <span class="sub" style="font-size:12px;font-weight:400">${esc(m.t)} 기준</span>`:''}</b><span class="num"><span class="up">긍정 ${cnt('긍정')}</span> · <span class="mute">중립 ${cnt('중립')}</span> · <span class="down">부정 ${cnt('부정')}</span></span></div><div class="chips">${f.map(x=>`<span class="chip ${col(x.state)}" title="${esc(x.why||'')}">${esc(x.k)} ${esc(x.state)}</span>`).join('')}</div></div>`;
+  if(f.length)h+=`<div class="sbx" style="margin-top:0"><div class="row" style="margin-bottom:4px;flex-wrap:wrap;row-gap:2px"><b style="white-space:nowrap">시장 판정${m.t?` <span class="sub" style="font-size:12px;font-weight:400">${esc(m.t)} 기준</span>`:''}</b><span class="num" style="margin-left:auto;white-space:nowrap"><span class="up">긍정 ${cnt('긍정')}</span> · <span class="mute">중립 ${cnt('중립')}</span> · <span class="down">부정 ${cnt('부정')}</span></span></div><div class="chips">${f.map(x=>`<span class="chip ${col(x.state)}" title="${esc(x.why||'')}">${esc(x.k)} ${esc(x.state)}</span>`).join('')}</div></div>`;
   if(m.text)h+=`<p class="sents sbx" style="margin:8px 0 0;font-size:15px">${esc(String(m.text).replace(/([.!?])\s+(?=\S)/g,'$1\n'))}<span class="sub" style="display:block">${esc(mdOf(C.b)+(m.t||''))} 작성</span></p>`;
   h+=C.w==='us'?`<div class="mkt">${ix('나스닥',B.nasdaq,'IDX_IXIC')}${ix('S&P500',B.sp,'IDX_INX')}${ix('다우',B.dow,'IDX_DJI')}${ix('미국 반도체',B.sox,'IDX_SOX')}</div>`:`<div class="mkt">${ix('코스피',B.kospi,'IDX_KOSPI')}${ix('코스닥',B.kosdaq,'IDX_KOSDAQ')}${ix('미국 반도체(전일)',B.sox,'IDX_SOX')}${ix('나스닥(전일)',B.nasdaq,'IDX_IXIC')}</div>`;
   h+=`<div class="sub" style="font-size:12px;margin-top:4px">${liveAtI?'지수·환율은 '+new Date(liveAtI).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+' 기준 최신 값이에요 (새로고침할 때마다 갱신)':'지수는 '+esc(mdOf(C.b)+(m.t||''))+' 브리핑 기준이에요'}</div>`;
