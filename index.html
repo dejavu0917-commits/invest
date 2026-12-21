@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261221140800">
+<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261221141756">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#171513">
@@ -415,9 +415,11 @@ window.claude=(function(){
   async function live(force){await ready;if(!TOKEN||livePend)return;const n=new Date(Date.now()+9*3600e3),wd=n.getUTCDay(),m=n.getUTCHours()*60+n.getUTCMinutes();
     const krOn=wd>=1&&wd<=5&&m>=535&&m<=960,usOn=(wd>=1&&wd<=5&&m>=1290)||(wd>=2&&wd<=6&&m<=420);
     if(!force&&Date.now()-liveAt<20e3)return;if(!cache){try{await refresh()}catch(e){}}
-    const pc=pkCodes(),ask=[...(krOn?codes.concat(pc.kr):[]),...(usOn?pc.us:[]),'FX_USDKRW','IDX_KOSPI','IDX_KOSDAQ','IDX_IXIC','IDX_INX','IDX_DJI','IDX_SOX'].filter((c,i,a)=>c&&a.indexOf(c)===i);if(!ask.length)return;liveAt=Date.now();
-    livePend=call('api_live',TOKEN,ask).then(r=>{livePend=null;if(!r||!Object.keys(r).length)return;if(!cache)return;const mine={};if(r.FX_USDKRW&&r.FX_USDKRW.p>0){window.__fxLive=r.FX_USDKRW;try{localStorage.setItem('usdkrw',String(r.FX_USDKRW.p))}catch(e){}}if(Object.keys(r).some(k=>/^IDX_/.test(k))){window.__idxLive=window.__idxLive||{};Object.keys(r).forEach(k=>{if(/^IDX_/.test(k))window.__idxLive[k]=r[k]})}if(r.FX_USDKRW||window.__idxLive){try{window.__onFx&&window.__onFx()}catch(e){}}Object.keys(r).forEach(k=>{livePx[k]=r[k];if(codes.indexOf(k)>=0)mine[k]=r[k]});cache.prices=Object.assign({},cache.prices||{},mine);applyPk();try{ls('poll_cache',JSON.stringify(cache))}catch(e){}notify()}).catch(()=>{livePend=null})}
+    const pc=pkCodes(),uh=(window.__usCodes?window.__usCodes():[]),ask=[...(krOn?codes.concat(pc.kr):[]),...(usOn?pc.us:[]),...uh,'FX_USDKRW','IDX_KOSPI','IDX_KOSDAQ','IDX_IXIC','IDX_INX','IDX_DJI','IDX_SOX'].filter((c,i,a)=>c&&a.indexOf(c)===i);if(!ask.length)return;liveAt=Date.now();
+    livePend=call('api_live',TOKEN,ask).then(r=>{livePend=null;if(!r||!Object.keys(r).length)return;if(!cache)return;const mine={};if(r.FX_USDKRW&&r.FX_USDKRW.p>0){window.__fxLive=r.FX_USDKRW;try{localStorage.setItem('usdkrw',String(r.FX_USDKRW.p))}catch(e){}}if(Object.keys(r).some(k=>/^IDX_/.test(k))){window.__idxLive=window.__idxLive||{};Object.keys(r).forEach(k=>{if(/^IDX_/.test(k))window.__idxLive[k]=r[k]})}if(r.FX_USDKRW||window.__idxLive){try{window.__onFx&&window.__onFx()}catch(e){}}Object.keys(r).forEach(k=>{livePx[k]=r[k];if(codes.indexOf(k)>=0||uh.indexOf(k)>=0)mine[k]=r[k]});cache.prices=Object.assign({},cache.prices||{},mine);applyPk();try{ls('poll_cache',JSON.stringify(cache))}catch(e){}notify()}).catch(()=>{livePend=null})}
   window.__live=live;
+  // 미국 티커(AAPL)를 네이버 해외 시세 코드(AAPL.O 나스닥, .N 뉴욕, .K 기타)로 찾아요
+  window.__resolveUs=async t=>{await ready;t=String(t||'').toUpperCase();if(!t||!TOKEN)return null;const c=[t+'.O',t+'.N',t+'.K',t+'.A'];try{const r=await call('api_live',TOKEN,c);for(const k of c)if(r&&r[k]&&r[k].p>0)return k}catch(e){}return null};
   window.__softRefresh=()=>Promise.all([refresh(true).catch(()=>{}).then(()=>live(true)),window.__syncCheck?window.__syncCheck():null]);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&KEY)live()});
   setInterval(()=>{if(KEY&&!document.hidden&&Date.now()-liveAt>=5*60e3)live()},60e3);
@@ -582,6 +584,13 @@ async function boot(){
 // ---------- math ----------
 const last=a=>a[a.length-1];
 const curPrice=s=>s.prices.length?last(s.prices).p:s.avg;
+// 미국 주식(달러) 보유 지원: 가격·평단은 달러 그대로, 합계는 원화로 바꿔 더해요
+const isUsd=s=>!!s&&s.cur==='USD';
+const usdF=v=>(v<0?'-':'')+'$'+Math.abs(Number(v)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const mOf=s=>isUsd(s)?usdF:won;
+const krwOf=(s,v)=>isUsd(s)?v*(usdRate()||0):v;
+const pnlK=r=>r&&r.cur==='USD'?(+r.pnl||0)*(+r.fx||usdRate()||0):(+r.pnl||0);
+window.__usCodes=()=>{try{return S.stocks.filter(x=>isUsd(x)&&x.code).map(x=>x.code)}catch(e){return[]}};
 const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
 let hist={};
 function series(s){
@@ -652,13 +661,13 @@ function render(){
    if(S.cashUsd){const o={};let cu=false;Object.entries(S.cashUsd).forEach(([k,v])=>{const n=normBroker(k)||k;if(n!==k){cu=true;ch=true}o[n]=Math.round(((+o[n]||0)+(+v||0))*100)/100});if(cu)S.cashUsd=o}
    if(ch&&!S.example)setTimeout(()=>save(true),0)}
   // 계좌(증권사)마다 큰 상자, 그 안에 종목을 작은 상자로 보여줘요
-  const nhGroups={};S.stocks.slice().sort((a,b)=>(curPrice(a)-a.avg)*a.qty-(curPrice(b)-b.avg)*b.qty).forEach(s=>{const k=s.broker||'';(nhGroups[k]=nhGroups[k]||[]).push(s)});
+  const nhGroups={};S.stocks.slice().sort((a,b)=>krwOf(a,(curPrice(a)-a.avg)*a.qty)-krwOf(b,(curPrice(b)-b.avg)*b.qty)).forEach(s=>{const k=s.broker||'';(nhGroups[k]=nhGroups[k]||[]).push(s)});
   const nhOne=s=>{
-    const g=signal(s);const val=g.cur*s.qty,paid=s.avg*s.qty;nhVal+=val;nhPaid+=paid;
+    const g=signal(s),M=mOf(s);const val=g.cur*s.qty,paid=s.avg*s.qty;nhVal+=krwOf(s,val);nhPaid+=krwOf(s,paid);
     return `<div class="sbx" data-id="${esc(s.id)}">
       <div class="row" style="align-items:flex-start"><div class="name">${esc(s.name)}</div><span class="stamp ${g.color}">${esc(g.label)}</span></div>
-      <div class="sub">${metaChips(s.code)}${esc(s.code||'')}</div><div class="sub num">${s.qty}주 · 평균 ${won(s.avg)} · 현재 ${won(g.cur)}${esc(rtTxt(s))}</div>
-      <div class="row" style="margin-top:8px;flex-wrap:wrap;row-gap:2px"><span class="big num">${won(val)}</span><span class="num ${cls(g.ret)}" style="margin-left:auto">${won(val-paid)} (${pct(g.ret)})</span></div>
+      <div class="sub">${metaChips(s.code)}${esc(s.code||'')}</div><div class="sub num">${isUsd(s)?'🇺🇸 ':''}${s.qty}주 · 평균 ${M(s.avg)} · 현재 ${M(g.cur)}${esc(rtTxt(s))}</div>
+      <div class="row" style="margin-top:8px;flex-wrap:wrap;row-gap:2px"><span class="big num">${M(val)}</span><span class="num ${cls(g.ret)}" style="margin-left:auto">${M(val-paid)} (${pct(g.ret)})</span></div>${isUsd(s)&&usdRate()?`<div class="sub num" style="text-align:right">약 ${won(val*usdRate())} · 환율 ${won(usdRate())}</div>`:''}
       ${perSpark('s:'+s.id,series(s),s.avg)}
       ${(()=>{const c=checks(s);return c?`<div class="checks"><div class="sub" style="margin:10px 0 4px">점검 조건 <span style="font-size:12px">(참고 신호 · 도달 여부만 표시)</span></div>${c.map(x=>`<div class="ck"><span><b>${esc(x.name)}</b><br><span class="sub">${esc(x.detail)}</span></span><span class="num ${x.hit?'up':'mute'}" style="text-align:right">${x.hit?'<b>도달</b>':'미도달'}<br><span class="sub">${esc(x.gap)}</span></span></div>`).join('')}</div>`:''})()}
       <div class="why">${esc(g.why)}</div>
@@ -667,7 +676,7 @@ function render(){
   // 예수금도 같은 증권사 상자 안에 보여주고, 주식 없이 예수금만 있는 계좌는 따로 상자를 만들어요
   if(S.cash&&!S.cashBy){S.cashBy={'나무증권':+S.cash};delete S.cash}
   const cbAll=S.cashBy||{},cuAll=S.cashUsd||{},fxR=usdRate();window.__needFx=Object.values(cuAll).some(v=>+v>0);Object.keys(cbAll).concat(Object.keys(cuAll)).forEach(k=>{if((+cbAll[k]>0||+cuAll[k]>0)&&!nhGroups[k])nhGroups[k]=[]});
-  $('nh').innerHTML=Object.entries(nhGroups).map(([k,arr])=>{const u0=+cuAll[k]||0,c0=(+cbAll[k]||0)+u0*fxR,v=arr.reduce((a,s)=>a+signal(s).cur*s.qty,0),p=arr.reduce((a,s)=>a+s.avg*s.qty,0);
+  $('nh').innerHTML=Object.entries(nhGroups).map(([k,arr])=>{const u0=+cuAll[k]||0,c0=(+cbAll[k]||0)+u0*fxR,v=arr.reduce((a,s)=>a+krwOf(s,signal(s).cur*s.qty),0),p=arr.reduce((a,s)=>a+krwOf(s,s.avg*s.qty),0);
     return `<div class="card"><div class="row" style="flex-wrap:wrap;row-gap:2px"><b style="font-size:16px;white-space:nowrap">${esc(k?brokerName(k):'계좌 미지정')}</b><span class="num" style="font-size:14px;margin-left:auto;white-space:nowrap">평가 ${won(v+c0)} <span class="${cls(v-p)}">${p?'('+pct((v-p)/p)+')':''}</span></span></div>${arr.map(nhOne).join('')}${+cbAll[k]>0?`<div class="sbx row"><span>예수금${u0>0?' (원화)':''}</span><b class="num">${won(+cbAll[k])}</b></div>`:''}${u0>0?`<div class="sbx row"><span>예수금 (달러)</span><b class="num">${usdW(u0)}</b></div>`:''}</div>`}).join('')||'<div class="card sub">아직 종목이 없어요. 아래에서 추가해 주세요.</div>';
   document.querySelectorAll('#nh [data-id]').forEach(el=>{
     const s=S.stocks.find(x=>x.id===el.dataset.id);
@@ -686,7 +695,7 @@ function render(){
 
 
   // total
-  const realized=(S.sells||[]).reduce((a,r)=>a+(+r.pnl||0),0);
+  const realized=(S.sells||[]).reduce((a,r)=>a+pnlK(r),0);
   const tot=nhVal,paid=nhPaid-realized,gain=tot-paid;liveTot={v:tot,paid};
   if(!S.example&&paid>0){S.snaps=S.snaps&&typeof S.snaps==='object'?S.snaps:{};const nv={v:Math.round(tot),paid:Math.round(paid),ret:Math.round(gain/paid*10000)/100,realized:Math.round(realized)};S.snaps[today()]=nv;dailyData=S.snaps;lastSum=nv}
   $('total').textContent=won(tot);
@@ -838,8 +847,8 @@ function renderBrief(tot,gain,paid){
     const day=q&&q.chg!=null?`오늘 <span class="num ${cls(q.chg)}">${q.chg>0?'▲':q.chg<0?'▼':''}${Math.abs(q.chg).toFixed(2)}%</span> · `:'';
     const col=g.color==='up'?'var(--up)':g.color==='down'?'var(--down)':'var(--mute)';
     const mc=metaChips(st.code);
-    stH.push(`<div class="pst"><div class="ph"><div style="min-width:0"><b>${esc(nm)}</b>${mc?`<div style="margin-top:3px">${mc}</div>`:''}</div><span class="stamp ${g.color}" style="flex:none">${esc(g.label)}</span></div><div class="pp"><b class="num" style="font-size:17px">${won(g.cur)}</b><span class="num" style="font-size:13px">${day}수익 <span class="${cls(g.ret)}">${pct(g.ret)}</span></span></div></div>`);
-    briefFacts.push(nm+' 현재 '+won(g.cur)+(q&&q.chg!=null?' 오늘 '+q.chg+'%':'')+', 수익률 '+pct(g.ret)+', 신호 '+g.label+' ('+g.why+')');
+    stH.push(`<div class="pst"><div class="ph"><div style="min-width:0"><b>${esc(nm)}</b>${mc?`<div style="margin-top:3px">${mc}</div>`:''}</div><span class="stamp ${g.color}" style="flex:none">${esc(g.label)}</span></div><div class="pp"><b class="num" style="font-size:17px">${mOf(st)(g.cur)}</b><span class="num" style="font-size:13px">${day}수익 <span class="${cls(g.ret)}">${pct(g.ret)}</span></span></div></div>`);
+    briefFacts.push(nm+' 현재 '+mOf(st)(g.cur)+(q&&q.chg!=null?' 오늘 '+q.chg+'%':'')+', 수익률 '+pct(g.ret)+', 신호 '+g.label+' ('+g.why+')');
   });
   {const T=S.rules.target/100,L=S.rules.stop/100,sig=[];
    const col=c=>c==='up'?'up':c==='down'?'down':'mute';
@@ -869,7 +878,7 @@ function sheet(title,fields,onSave,onDelete,okText,check){
 }
 // ---------- 물타기 계산 (계산만 하고 저장하지 않아요) ----------
 function avgDown(s,P){
-  const q=+s.qty,A=+s.avg,ret=P/A-1,cash=+((S.cashBy||{})[s.broker||'']||0),g=signal(s);
+  const won=mOf(s),q=+s.qty,A=+s.avg,ret=P/A-1,cash=+((isUsd(s)?S.cashUsd:S.cashBy)||{})[s.broker||'']||0,g=signal(s);
   const need=T=>T>P&&T<A?Math.ceil(q*(A-T)/(T-P)):null;
   const tPct=r=>P/(1+r); // 손실률 r이 되는 평단
   const preset=[['손실 절반으로',tPct(ret/2)],['손실 -5%까지',ret<-0.05?tPct(-0.05):null],['손실 -3%까지',ret<-0.03?tPct(-0.03):null]].filter(x=>x[1]);
@@ -878,8 +887,8 @@ function avgDown(s,P){
     <div class="sub num">${q}주 · 평균 ${won(A)} · 지금 ${won(P)} · <span class="${cls(ret)}">${pct(ret)}</span></div>
     <div class="sub" style="margin:8px 0">평단을 지금 가격과 똑같이 만들려면 끝없이 사야 해서 불가능해요. 가까워질수록 필요한 돈이 급격히 늘어나요. 그래서 원하는 평단이나 넣을 돈으로 계산해요.</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${cash>=P?`<button type="button" data-cash>💰 예수금 전부 (${won(cash)})</button>`:''}${preset.map((x,i)=>`<button type="button" data-pre="${i}">${esc(x[0])}</button>`).join('')}</div>
-    <label>원하는 평균 매수가 (원)<input type="number" inputmode="numeric" name="t" placeholder="${Math.round(tPct(ret/2))}"></label>
-    <label>또는 넣을 돈 (원)<input type="number" inputmode="numeric" name="m" placeholder="${Math.round(cash||0)||''}"></label>
+    <label>원하는 평균 매수가 (${isUsd(s)?'달러':'원'})<input type="number" inputmode="numeric" name="t" placeholder="${isUsd(s)?(Math.round(tPct(ret/2)*100)/100):Math.round(tPct(ret/2))}"></label>
+    <label>또는 넣을 돈 (${isUsd(s)?'달러':'원'})<input type="number" inputmode="numeric" name="m" placeholder="${cash?(isUsd(s)?cash:Math.round(cash)):''}"></label>
     <div id="adOut" style="margin-top:10px"></div>
     ${/손절/.test(g.label||'')?'<div class="sub up" style="margin-top:8px">이 종목은 지금 손절 기준에 닿아 있어요. 물타기는 손실을 키울 수도 있으니, 하락 이유가 해소됐는지 먼저 확인해 보세요.</div>':''}
     <div class="sub" style="margin-top:8px">계산만 해요. 저장되지 않고, 수수료·세금은 빠져 있어요. 매수 추천이 아니에요.</div>
@@ -890,26 +899,26 @@ function avgDown(s,P){
   const byM=M=>{M=+M;if(!(M>0)){out.innerHTML='';return}if(M<P){out.innerHTML='<div class="sub">1주 가격('+won(P)+')보다 커야 해요.</div>';return}out.innerHTML=res(M/P)};
   f.elements.t.oninput=e=>{f.elements.m.value='';byT(e.target.value)};
   f.elements.m.oninput=e=>{f.elements.t.value='';byM(e.target.value)};
-  const useCash=()=>{f.elements.t.value='';f.elements.m.value=Math.floor(cash);byM(cash)};
+  const useCash=()=>{f.elements.t.value='';f.elements.m.value=isUsd(s)?Math.floor(cash*100)/100:Math.floor(cash);byM(cash)};
   const cb=host.querySelector('[data-cash]');if(cb)cb.onclick=useCash;
   if(cash>=P)f.elements.m.onfocus=()=>{if(!f.elements.m.value)useCash()}; // 넣을 돈 칸을 누르면 예수금이 바로 들어가요
-  host.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{const T=Math.ceil(preset[+b.dataset.pre][1]);f.elements.m.value='';f.elements.t.value=T;byT(T)});
-  if(preset[0]){const T=Math.ceil(preset[0][1]);f.elements.t.value=T;byT(T)}
+  host.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{const T=isUsd(s)?Math.ceil(preset[+b.dataset.pre][1]*100)/100:Math.ceil(preset[+b.dataset.pre][1]);f.elements.m.value='';f.elements.t.value=T;byT(T)});
+  if(preset[0]){const T=isUsd(s)?Math.ceil(preset[0][1]*100)/100:Math.ceil(preset[0][1]);f.elements.t.value=T;byT(T)}
 }
 function editStock(s){
   const isNew=!s;s=s||{id:uid(),name:'',qty:0,avg:0,prices:[]};
-  sheet(isNew?'종목 추가':'종목 수정',[['name','종목 이름','text',s.name],['broker','증권사','select',s.broker||'',brokerOpts(s.broker||'')],['brokerX','목록에 없으면 증권사 이름 직접 입력 (선택)','text',''],['code','종목코드 6자리 (자동 시세용, 예: 069500)','text',s.code||''],['qty','보유 수량 (주)','number',s.qty||''],['avg','평균 매수가 (원)','number',s.avg||''],['cur','현재가 (원, 선택)','number',''],...ruleFields(s)],v=>{ruleSave(s,v);
-    s.name=v.name.trim()||'이름 없음';s.broker=String(v.brokerX||'').trim()?normBroker(v.brokerX):(v.broker||'');s.code=(v.code.match(/\d{6}/)||[''])[0];s.qty=+v.qty||0;s.avg=+v.avg||0;
+  sheet(isNew?'종목 추가':'종목 수정',[['name','종목 이름','text',s.name],['broker','증권사','select',s.broker||'',brokerOpts(s.broker||'')],['brokerX','목록에 없으면 증권사 이름 직접 입력 (선택)','text',''],['ccy','어느 나라 주식인가요','select',isUsd(s)?'USD':'KRW',[['KRW','🇰🇷 국내 주식 (원화)'],['USD','🇺🇸 미국 주식 (달러)']]],['code','종목코드 (국내는 6자리 예: 069500, 미국은 티커 예: AAPL)','text',isUsd(s)?String(s.code||'').replace(/\.[A-Z]+$/,''):(s.code||'')],['qty','보유 수량 (주)','number',s.qty||''],['avg','평균 매수가 (국내는 원, 미국은 달러)','number',s.avg||''],['cur','현재가 (선택, 같은 통화로)','number',''],...ruleFields(s)],v=>{ruleSave(s,v);
+    s.name=v.name.trim()||'이름 없음';s.broker=String(v.brokerX||'').trim()?normBroker(v.brokerX):(v.broker||'');const us=v.ccy==='USD',was=s.code;if(us){s.cur='USD';const tk=String(v.code||'').trim().toUpperCase().replace(/[^A-Z0-9.\-]/g,'');s.code=tk&&was&&String(was).replace(/\.[A-Z]+$/,'')===tk.replace(/\.[A-Z]+$/,'')?was:tk;if(s.code&&!/\./.test(s.code)&&window.__resolveUs){const sref=s;window.__resolveUs(s.code).then(rc=>{if(rc&&sref.code!==rc){sref.code=rc;save();render();try{window.__live&&window.__live(true)}catch(e){}}})}}else{delete s.cur;s.code=(String(v.code||'').match(/\d{6}/)||[''])[0]}s.qty=+v.qty||0;s.avg=+v.avg||0;
     if(+v.cur>0){const t=today();s.prices=s.prices.filter(x=>x.d!==t);s.prices.push({d:t,p:+v.cur})}
     if(isNew){if(S.example){S.stocks=[];S.sells=[]}S.stocks.push(s)}
   },isNew?null:()=>{S.stocks=S.stocks.filter(x=>x!==s)});
 }
 // ---------- 매도 ----------
 function holdings(){
-  const out=S.stocks.filter(s=>s.qty>0).map(s=>({key:'s:'+s.id,broker:s.broker||'',name:s.name,code:s.code||'',qty:s.qty,avg:s.avg,ref:s}));
+  const out=S.stocks.filter(s=>s.qty>0).map(s=>({key:'s:'+s.id,broker:s.broker||'',name:s.name,code:s.code||'',qty:s.qty,avg:s.avg,cur:s.cur,ref:s}));
   return out;
 }
-const hLabel=h=>(h.broker?shortB(h.broker)+' · ':'')+h.name+' ('+h.qty+'주, 평균 '+won(h.avg)+')';
+const hLabel=h=>(h.broker?shortB(h.broker)+' · ':'')+h.name+' ('+h.qty+'주, 평균 '+mOf(h)(h.avg)+')';
 function findHolding(name,code,app){
   const hs=holdings(),ok=h=>(code&&h.code===code)||same(h.name,name);
   const m=hs.filter(ok);if(m.length<2)return m[0]||null;
@@ -922,19 +931,21 @@ function applySell(h,qty,price,date,fee,tax,src){
   const cost=h.avg*qty,gross=price*qty,net=gross-fee-tax,pnl=net-cost;
   const rec={id:uid(),date,hk:h.key,broker:h.broker,name:h.name,code:h.code,qty,avg:Math.round(h.avg*100)/100,price,fee,tax,gross,net,pnl,ret:cost?pnl/cost:0,src,at:Date.now()};
   {h.ref.qty-=qty;if(h.ref.qty<=0)S.stocks=S.stocks.filter(x=>x!==h.ref)}
-  if(h.broker){S.cashBy=S.cashBy||{};S.cashBy[h.broker]=(+S.cashBy[h.broker]||0)+net}
+  if(isUsd(h)){rec.cur='USD';rec.fx=usdRate()||0;if(h.broker){S.cashUsd=S.cashUsd||{};S.cashUsd[h.broker]=Math.round(((+S.cashUsd[h.broker]||0)+net)*100)/100}} // 미국 주식은 판 돈(달러)이 달러 예수금으로 들어가요
+  else if(h.broker){S.cashBy=S.cashBy||{};S.cashBy[h.broker]=(+S.cashBy[h.broker]||0)+net}
   S.sells.push(rec);return rec;
 }
 function undoSell(rec){
   {const id=rec.hk.slice(2);let st=S.stocks.find(x=>x.id===id);
     if(st){const q=st.qty+rec.qty;st.avg=(st.avg*st.qty+rec.avg*rec.qty)/q;st.qty=q}
-    else S.stocks.push({id,name:rec.name,broker:rec.broker,code:rec.code,qty:rec.qty,avg:rec.avg,prices:[]})}
-  if(rec.broker&&S.cashBy)S.cashBy[rec.broker]=Math.max(0,(+S.cashBy[rec.broker]||0)-rec.net);
+    else S.stocks.push(Object.assign({id,name:rec.name,broker:rec.broker,code:rec.code,qty:rec.qty,avg:rec.avg,prices:[]},rec.cur==='USD'?{cur:'USD'}:{}))}
+  if(rec.cur==='USD'){if(rec.broker&&S.cashUsd)S.cashUsd[rec.broker]=Math.max(0,Math.round(((+S.cashUsd[rec.broker]||0)-rec.net)*100)/100)}
+  else if(rec.broker&&S.cashBy)S.cashBy[rec.broker]=Math.max(0,(+S.cashBy[rec.broker]||0)-rec.net);
   S.sells=S.sells.filter(x=>x!==rec);
 }
 function sellManual(){
   const hs=holdings();if(!hs.length){$('uniMsg').textContent='매도할 보유 종목이 없어요.';return}
-  sheet('매도 반영',[['h','계좌 · 종목','select',hs[0].key,hs.map(h=>[h.key,hLabel(h)])],['qty','판 수량 (주)','number',''],['price','매도가 (원, 1주당)','number',''],['date','매도일','date',today()],['fee','수수료 (원, 선택)','number',''],['tax','세금 (원, 선택)','number','']],v=>{
+  sheet('매도 반영',[['h','계좌 · 종목','select',hs[0].key,hs.map(h=>[h.key,hLabel(h)])],['qty','판 수량 (주)','number',''],['price','매도가 (1주당, 미국 주식은 달러)','number',''],['date','매도일','date',today()],['fee','수수료 (선택, 같은 통화)','number',''],['tax','세금 (선택, 같은 통화)','number','']],v=>{
     const h=hs.find(x=>x.key===v.h);if(!h)return;applySell(h,Math.floor(+v.qty||0),+v.price||0,v.date||today(),+v.fee||0,+v.tax||0,'직접 입력')});
 }
 let dailyData={},liveTot=null,trendMode='ret',trendPer='d',flowPer='d',flowPaid=0;
@@ -1009,8 +1020,8 @@ function renderScore(sc,since,M,ref,mk){M=M||won;
   $('scSec').hidden=false;
   const sg=n=>n==null?'-':(n>0?'+':'')+n+'%',cl=n=>n>0?'up':n<0?'down':'mute',has=s=>s&&s.n>0&&Array.isArray(s.list);
   const how=x=>x.how==='stop'?'손절선에서 정리':x.how==='done'?'20거래일 보유 후 정리':'보유 중 '+x.days+'거래일째';
-  const rowsOf=s=>s.list.map(x=>`<div class="row" style="padding:7px 0;border-top:1px solid var(--line)"><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="sub num">${+x.d.slice(5,7)}/${+x.d.slice(8)} · ${M(x.p0)} → ${M(x.p)} · ${how(x)}</div></div><b class="num ${cl(x.ret)}" style="flex:none">${sg(x.ret)}</b></div>`).join('');
-  const sum=s=>`<div class="row"><span>${s.n}건 (정리 ${s.closed||0}건) · 오른 비율</span><b class="num">${s.win}%</b></div><div class="row"><span>평균 등락</span><b class="num ${cl(s.avg)}">${sg(s.avg)}</b></div>${s.kAvg!=null?`<div class="row"><span>같은 기간 코스피 평균</span><b class="num ${cl(s.kAvg)}">${sg(s.kAvg)}</b></div>`:''}`;
+  const rowsOf=s=>s.list.map(x=>`<div class="row" style="padding:7px 0;border-top:1px solid var(--line)"><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="sub num">${+x.d.slice(5,7)}/${+x.d.slice(8)} · ${M(x.p0)} → ${M(x.p)} · ${how(x)}${x.k!=null?' · 같은 기간 '+esc(s.kName||'지수')+' '+sg(x.k):''}</div></div><b class="num ${cl(x.ret)}" style="flex:none">${sg(x.ret)}</b></div>`).join('');
+  const sum=s=>`<div class="row"><span>${s.n}건 (정리 ${s.closed||0}건) · 오른 비율</span><b class="num">${s.win}%</b></div><div class="row"><span>평균 등락</span><b class="num ${cl(s.avg)}">${sg(s.avg)}</b></div>${s.kAvg!=null?`<div class="row"><span>같은 기간 ${esc(s.kName||'코스피')} 평균</span><b class="num ${cl(s.kAvg)}">${sg(s.kAvg)}</b></div><div class="row"><span>${esc(s.kName||'코스피')}보다</span><b class="num ${cl(s.excess)}">${s.excess==null?'-':(s.excess>=0?'+':'')+s.excess+'%p'}${s.beat!=null?` <span class="sub" style="font-weight:400">(${s.beat}%가 지수를 이김)</span>`:''}</b></div>`:''}`;
   $('scSum').innerHTML=has(sc)?`<span class="num ${cl(sc.avg)}">평균 ${sg(sc.avg)}</span>`:'';
   const mkN=mk==='us'?'미장':'국장';
   $('sc').innerHTML=`${since?`<div class="sub" style="margin-bottom:6px">${mkN} · 새 추천 방식 기준, ${+since.slice(5,7)}월 ${+since.slice(8)}일부터 집계</div>`:''}
@@ -1044,16 +1055,16 @@ function confirmCapture(r,app,pre){return new Promise(res=>{
 })}
 function renderSells(){
   const L=(Array.isArray(S.sells)?S.sells:[]).slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.at-a.at);
-  const sum=a=>a.reduce((x,r)=>x+r.pnl,0),costOf=a=>a.reduce((x,r)=>x+r.avg*r.qty,0);
+  const sum=a=>a.reduce((x,r)=>x+pnlK(r),0),costOf=a=>a.reduce((x,r)=>x+(r.cur==='USD'?r.avg*r.qty*(+r.fx||usdRate()||0):r.avg*r.qty),0),netK=r=>r.cur==='USD'?r.net*(+r.fx||usdRate()||0):r.net;
   const tp=sum(L),tc=costOf(L);
   $('slsum').innerHTML=L.length?`<span class="num ${cls(tp)}">${tc?pct(tp/tc):''}</span>`:'';
   const months={};L.forEach(r=>{(months[r.date.slice(0,7)]=months[r.date.slice(0,7)]||[]).push(r)});
   $('sl').innerHTML=`<div class="row"><span>누적 실현 손익</span><b class="num ${cls(tp)}">${won(tp)}${tc?' ('+pct(tp/tc)+')':''}</b></div>
-    <div class="sub">지금까지 · 판 금액 ${won(L.reduce((x,r)=>x+r.net,0))} · 산 금액(평균 매수가 기준) ${won(tc)} · ${L.length}건</div>
+    <div class="sub">지금까지 · 판 금액 ${won(L.reduce((x,r)=>x+netK(r),0))} · 산 금액(평균 매수가 기준) ${won(tc)} · ${L.length}건</div>
     ${Object.keys(months).length?`<div class="sub" style="margin:12px 0 4px"><b style="color:var(--ink)">월별 합계</b></div>`+Object.entries(months).map(([m,a])=>`<div class="row"><span>${+m.slice(0,4)}년 ${+m.slice(5)}월 · ${a.length}건</span><span class="num ${cls(sum(a))}">${won(sum(a))}${costOf(a)?' ('+pct(sum(a)/costOf(a))+')':''}</span></div>`).join(''):''}
-    ${L.length?`<div class="sub" style="margin:12px 0 4px"><b style="color:var(--ink)">건별 기록</b></div>`+L.map(r=>`<div style="padding:9px 0;border-top:1px solid var(--line)"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>${esc(r.name)}</b><div class="sub">${esc(r.date.slice(5).replace('-','/'))}${r.broker?' · '+esc(brokerName(r.broker)):''}</div><div class="sub num">${r.qty}주 · 평균 ${won(r.avg)} → 매도 ${won(r.price)}${r.fee||r.tax?' · 수수료·세금 '+won(r.fee+r.tax):''}</div></div><div style="flex:none;text-align:right;white-space:nowrap"><b class="num ${cls(r.pnl)}">${won(r.pnl)}</b><div class="num ${cls(r.ret)}" style="font-size:13px">${pct(r.ret)}</div></div></div><div style="text-align:right"><button data-sdel="${esc(r.id)}" style="min-height:30px;font-size:12px">기록 지우기(되돌리기)</button></div></div>`).join(''):'<div class="sub" style="margin-top:8px">아직 매도 기록이 없어요. 팔았을 때 매도 체결 화면을 위의 캡처 버튼으로 올리거나, 아래 버튼으로 직접 넣어 주세요.</div>'}
+    ${L.length?`<div class="sub" style="margin:12px 0 4px"><b style="color:var(--ink)">건별 기록</b></div>`+L.map(r=>`<div style="padding:9px 0;border-top:1px solid var(--line)"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>${esc(r.name)}</b><div class="sub">${esc(r.date.slice(5).replace('-','/'))}${r.broker?' · '+esc(brokerName(r.broker)):''}</div><div class="sub num">${r.cur==='USD'?'🇺🇸 ':''}${r.qty}주 · 평균 ${mOf(r)(r.avg)} → 매도 ${mOf(r)(r.price)}${r.fee||r.tax?' · 수수료·세금 '+mOf(r)(r.fee+r.tax):''}</div></div><div style="flex:none;text-align:right;white-space:nowrap"><b class="num ${cls(r.pnl)}">${mOf(r)(r.pnl)}</b>${r.cur==='USD'&&(+r.fx||usdRate())?`<div class="sub num" style="font-size:12px">약 ${won(pnlK(r))}</div>`:''}<div class="num ${cls(r.ret)}" style="font-size:13px">${pct(r.ret)}</div></div></div><div style="text-align:right"><button data-sdel="${esc(r.id)}" style="min-height:30px;font-size:12px">기록 지우기(되돌리기)</button></div></div>`).join(''):'<div class="sub" style="margin-top:8px">아직 매도 기록이 없어요. 팔았을 때 매도 체결 화면을 위의 캡처 버튼으로 올리거나, 아래 버튼으로 직접 넣어 주세요.</div>'}
     <div class="acts"><button class="pri" id="sellBtn" style="flex:1">매도 반영 (직접 입력)</button></div>
-    <div class="sub" style="margin-top:6px">반영하면 그 계좌의 보유 수량이 줄고, 판 돈(수수료·세금 뺀 금액)은 그 계좌 예수금으로 들어가요. 실현 손익은 평균 매수가 기준이에요. 기록을 지우면 수량과 예수금도 되돌려요.</div>`;
+    <div class="sub" style="margin-top:6px">반영하면 그 계좌의 보유 수량이 줄고, 판 돈(수수료·세금 뺀 금액)은 그 계좌 예수금으로 들어가요(미국 주식은 달러 예수금). 실현 손익은 평균 매수가 기준이에요. 기록을 지우면 수량과 예수금도 되돌려요.</div>`;
   $('sellBtn').onclick=sellManual;
   document.querySelectorAll('[data-sdel]').forEach(b=>{let armed=false;b.onclick=()=>{if(!armed){armed=true;b.textContent='한 번 더 누르면 지워요';return}const r=S.sells.find(x=>x.id===b.dataset.sdel);if(r){undoSell(r);save();render()}}});
 }
@@ -1094,7 +1105,7 @@ $('shot').onchange=async e=>{
 async function shotOne(f,pre){
   const msg=t=>$('uniMsg').textContent=pre+t;msg('캡처를 읽는 중이에요...');
   try{
-    const r=await sampler.json('이 이미지는 한국의 증권사·은행·간편결제 앱(나무증권, 카카오페이증권, 토스증권, 키움, 미래에셋 등 어느 곳이든) 화면 캡처입니다. 보이는 보유 자산을 읽어 JSON으로만 답하세요.\n형식: {"app":"증권사 이름","unclear":["애매한 항목 설명"],"stocks":[{"name":"종목명","qty":10,"avg":68000,"cur":70100,"code":"005930"}],"cash":0,"sells":[{"name":"종목명","code":"","qty":3,"price":71000,"date":"2026-12-02","fee":0,"tax":0}]}\n규칙: sells는 매도 체결·주문 체결·거래내역 화면에서 \"매도\"로 체결된 건만(매수·미체결·취소 제외). qty는 체결 수량, price는 1주당 체결가(평균 체결가), date는 체결일(연도가 없으면 '+today().slice(0,4)+'년), fee·tax는 화면에 보이는 수수료·제세금(없으면 0). 매도 체결 화면이면 stocks·cash는 비우세요. stocks는 주식·ETF(수량, 평균매입가/매입단가, 현재가). 평균가가 없고 매입금액만 보이면 매입금액÷수량. cash는 예수금(D+2 등)이 보이면 그 금액. code는 6자리 종목코드를 확실히 알 때만, 아니면 빈 문자열. 숫자는 쉼표 없는 정수, 읽을 수 없으면 0. app은 화면에 증권사·앱 이름이나 로고 글자가 실제로 보일 때만 적고, 화면 모양으로 짐작해야 하면 빈 문자열. 잘려서 안 보이거나, 흐리거나, 계산·추측으로 채운 값이 있으면 unclear에 \"종목명 항목: 이유\" 형식으로 적으세요. 추측으로 값을 채우지 말고 모르면 0. 화면에 없는 항목은 빈 배열. 보유 자산 화면이 아니면 모두 빈 값.',{images:[f],modelTier:'default',cache:false})||{};
+    const r=await sampler.json('이 이미지는 한국의 증권사·은행·간편결제 앱(나무증권, 카카오페이증권, 토스증권, 키움, 미래에셋 등 어느 곳이든) 화면 캡처입니다. 보이는 보유 자산을 읽어 JSON으로만 답하세요.\n형식: {"app":"증권사 이름","unclear":["애매한 항목 설명"],"stocks":[{"name":"종목명","qty":10,"avg":68000,"cur":70100,"code":"005930","ccy":"KRW"}],"cash":0,"sells":[{"name":"종목명","code":"","qty":3,"price":71000,"date":"2026-12-02","fee":0,"tax":0}]}\n규칙: sells는 매도 체결·주문 체결·거래내역 화면에서 \"매도\"로 체결된 건만(매수·미체결·취소 제외). qty는 체결 수량, price는 1주당 체결가(평균 체결가), date는 체결일(연도가 없으면 '+today().slice(0,4)+'년), fee·tax는 화면에 보이는 수수료·제세금(없으면 0). 매도 체결 화면이면 stocks·cash는 비우세요. stocks는 주식·ETF(수량, 평균매입가/매입단가, 현재가). 평균가가 없고 매입금액만 보이면 매입금액÷수량. cash는 예수금(D+2 등)이 보이면 그 금액. code는 6자리 종목코드를 확실히 알 때만, 아니면 빈 문자열. 숫자는 쉼표 없는 정수, 읽을 수 없으면 0. app은 화면에 증권사·앱 이름이나 로고 글자가 실제로 보일 때만 적고, 화면 모양으로 짐작해야 하면 빈 문자열. 잘려서 안 보이거나, 흐리거나, 계산·추측으로 채운 값이 있으면 unclear에 \"종목명 항목: 이유\" 형식으로 적으세요. 추측으로 값을 채우지 말고 모르면 0. 화면에 없는 항목은 빈 배열. 보유 자산 화면이 아니면 모두 빈 값.',{images:[f],modelTier:'default',cache:false})||{};
     let app=String(r.app||'').trim().slice(0,20);
     msg('읽은 내용을 확인해 주세요.');
     const ok=await confirmCapture(r,app,pre);if(!ok){msg('반영하지 않았어요. 필요하면 다시 올려 주세요.');return}app=ok;
@@ -1112,9 +1123,9 @@ async function shotOne(f,pre){
     if(S.example){S.example=false;S.stocks=[]}
     const t=today(),done=[];
     stocks.forEach(x=>{
-      const name=String(x.name).slice(0,40),code=/^\d{6}$/.test(String(x.code||''))?String(x.code):'';
+      const us=String(x.ccy||'').toUpperCase()==='USD',name=String(x.name).slice(0,40),code=us?String(x.code||'').toUpperCase().replace(/[^A-Z0-9.\-]/g,''):(/^\d{6}$/.test(String(x.code||''))?String(x.code):'');
       let st=S.stocks.find(y=>(code&&y.code===code&&(!y.broker||y.broker===app))||(same(y.name,name)&&(!y.broker||y.broker===app)));
-      if(!st){st={id:uid(),name,qty:0,avg:0,prices:[]};S.stocks.push(st)}
+      if(!st){st=Object.assign({id:uid(),name,qty:0,avg:0,prices:[]},us?{cur:'USD'}:{});S.stocks.push(st);if(us&&code&&!/\./.test(code)&&window.__resolveUs){const sref=st;window.__resolveUs(code).then(rc=>{if(rc){sref.code=rc;save();render()}})}}
       st.broker=app;if(code)st.code=code;if(+x.qty>0)st.qty=+x.qty;if(+x.avg>0)st.avg=+x.avg;
       if(+x.cur>0){st.prices=st.prices.filter(p=>p.d!==t);st.prices.push({d:t,p:+x.cur})}done.push(name);
     });
@@ -1128,7 +1139,7 @@ let lastSum=null,sigMap={};
 window.__save=()=>save();
 window.__share=()=>{
   const al=[];
-  S.stocks.forEach(s=>{if(s.code&&+s.avg>0&&+s.qty>0){const R=rt(s);al.push({key:(s.broker||'')+'|'+s.code,name:s.name+(s.broker?' ('+s.broker+')':''),code:s.code,avg:+s.avg,t:R.t,l:R.l,idx:isIdx(s)})}});
+  S.stocks.forEach(s=>{if(s.code&&!isUsd(s)&&+s.avg>0&&+s.qty>0){const R=rt(s);al.push({key:(s.broker||'')+'|'+s.code,name:s.name+(s.broker?' ('+s.broker+')':''),code:s.code,avg:+s.avg,t:R.t,l:R.l,idx:isIdx(s)})}});
   return {alerts:al,lastCapture:S.lastCapture||'',sum:lastSum?Object.assign({},lastSum,{sig:sigMap}):null};
 };
 let acct=null;
@@ -1324,7 +1335,7 @@ boot();
   var k='reload-for-'+m[1];if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
   if(document.querySelector('#sheetHost .sheet')){var b=document.createElement('div');b.textContent='새 버전이 있어요. 눌러서 새로고침';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:99;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;font-weight:600';b.onclick=function(){location.reload()};document.body.appendChild(b)}else location.reload()}).catch(function(){})}catch(e){}}
  chk();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')chk()});})();</script>
-<script>(function(){const N=[["v3.3", "2026년 12월 21일", ["더보기 → 계정에 '백업 파일 받기'와 '파일로 되살리기'를 넣었어요. 파일로 받아 드라이브 등에 보관해 두면 PIN을 잊거나 휴대폰을 바꿔도 되살릴 수 있어요. 마지막 백업 날짜를 보여주고, 한 달이 넘으면 알려줘요", "관리자: 매일 9시 30분에 아침 브리핑·관심 종목·정세가 제대로 올라왔는지 자동 점검하고, 문제가 있으면 메일로 알려요. 더보기 관리자 칸에도 점검 결과가 보여요", "물타기 계산에 '💰 예수금 전부' 버튼을 넣고, 넣을 돈 칸을 누르면 그 계좌의 지금 예수금이 바로 채워져 계산돼요", "내 자산에서 손실 중인 종목에 '💧 물타기' 버튼을 넣었어요. 원하는 평균 매수가나 넣을 돈을 입력하면 더 살 수량, 필요한 돈, 새 평단과 새 손실률을 계산해요(손실 절반으로·-5%·-3% 빠른 버튼, 계좌 예수금으로 충분한지도 표시). 계산만 하고 저장하지 않아요", "추천 성적표를 바꿨어요. 파는 기준(손절선 아래면 정리, 아니면 20거래일 보유)을 그대로 적용해 계산하고, 종목마다 '보유 중 n거래일째 / 손절선에서 정리 / 20거래일 보유 후 정리'를 보여줘요. 정식 추천이 없어도 성적표가 보이고, 매일의 참고 종목 성적도 따로 쌓아서 약세장에도 판단이 맞았는지 확인할 수 있어요", "신호·관심의 '이렇게 골라요' 설명을 지금 기준(상승장에서만 추천, 오늘 정세, 수급 점수, 20거래일 보유 매도)으로 고쳤어요. 내 자산 계좌 이름이 좁은 화면에서 두 줄로 깨지던 것도 고쳤어요", "관심 종목의 파는 기준을 바꿨어요. 4년치(2023~2026)로 계좌 전체를 시뮬레이션해 보니, 직전 고점에서 바로 파는 기존 방식은 국장 연평균 +11.7%로 코스피를 그냥 들고 있기(+21.4%)보다 못했어요. '손절선(저점 -3%) 아래면 정리, 아니면 20거래일 보유'는 국장 연평균 +30%(최대 낙폭 -22.5%, 코스피는 -48.5%), 미장 +18.3%(나스닥 +17.4%)로 가장 나았어요", "국장 관심 종목 대상을 코스피 200개·코스닥 150개로 넓히고, ETF·ETN은 빼서 개별 종목만 골라요", "국장 정식 추천은 상승장(대형주 60% 이상이 120일선 위이고 코스피가 20일선 위)에서만 해요. 1년을 앞뒤 6개월로 나눠 수수료·세금까지 빼고 검증해 보니, 상승장이던 앞 6개월은 10일 뒤 평균 +5.6%였지만 약세였던 뒤 6개월은 같은 방식이 손실이었어요. 그 밖의 장에서는 최고점 1개만 참고로 보여줘요. 미장은 앞뒤 기간 모두 비용을 빼고도 플러스여서 그대로 둬요", "국장 관심 종목에 외국인·기관 수급을 넣었어요. 반등한 날 외국인과 기관이 둘 다 순매수면 +8점(지난 1년 20일 뒤 평균 +8.7%, 이긴 비율 60%), 외국인만 사고 기관이 팔면 -5점이에요. 대신 뉴스 점수는 최대 40점에서 30점으로 줄였어요. 종목 카드의 고른 이유에 반등일 외국인·기관 순매수량이 보여요", "관심 종목에 오늘의 국내외 정세를 반영해요. 매일 아침 Claude가 뉴스·유튜브로 시장 분위기와 업종별 순풍·역풍을 정리하고, 종목 업종이 순풍이면 +5점, 역풍이면 -8점, 분위기가 나쁘면 기준을 85~90점으로 올려요. 신호·관심 맨 위에 '오늘 정세'로 보여줘요", "지수 흐름도 반영해요. 지난 1년 백테스트에서 코스피가 20일선 아래일 때 추천 성적이 크게 낮아서(10일 뒤 +0.9%, 위일 땐 +3.9%) 이때는 85점·2개까지만 고르고, 5일 동안 -3% 넘게 급락한 직후엔 쉬어요", "'반등 시작 뒤면 늦지 않나' 확인: 백테스트에선 적정 매수 범위를 넘은 강한 반등이 오히려 더 이어졌어요(10일 뒤 +4.7%, 범위 안 +2.6%). 그래서 빼지 않고 '범위 위' 안내만 바꿨어요"]], ["v3.2", "2026년 12월 17일", ["폰에서 글자가 크면 내 자산 종목 그래프의 일·주·월·년 버튼이 상자 밖으로 넘치던 것을 고쳤어요. 자리가 모자라면 버튼이 아랫줄로 내려가요", "홈의 익절·손절 점검에서도 종목 이름을 보유 종목 상자와 똑같이 보여줘요 (같은 종목을 여러 증권사에 가졌을 때만 '카카오 KODEX 200'처럼 증권사를 짧게 붙여요)", "홈 지수를 소수점 두 자리로 맞췄어요(예: 23,448.50). 관심 종목 그래프의 마지막 줄을 '지금 +7.8% 저점 대비'로 바꿔, 추천 당시 반등률과 헷갈리지 않게 했어요", "아침 브리핑은 AI가 늦어도 지수·환율·시장 판정을 9시 5~8분에 먼저 보여주고, AI 글은 써지는 대로 바꿔 넣어요. 브리핑 첫 문장에 날짜가 빠지면 코드에서 붙여요", "장중 업데이트를 펼쳤을 때 '간략하게' 버튼이 두 개 뜨던 것을 고쳤어요. 이전 업데이트가 3개 이상일 때만 아래에도 접기 버튼을 보여줘요", "미장 브리핑에 미국 장 마감 뒤(한국시간 아침) '마감 결과'를 덧붙여요. 개장 직후 흐름과 마감이 달랐는지 한눈에 보여요", "홈의 시장 판정에 몇 시 브리핑 기준인지 붙였어요 (아래 지수·환율은 실시간이라 다를 수 있어요)", "업데이트 표시를 v3.2 같은 버전 대신 #1, #2 … 처럼 업데이트할 때마다 하나씩 올라가는 번호로 바꿨어요", "미장 관심 종목의 가격을 달러와 원화 두 줄로 나눠서 폰에서도 종목 이름·업종이 좁아지지 않아요. 업데이트 노트 맨 위에 닫기 버튼을 붙였어요", "PIN으로 데이터를 열지 못해도 기억해 둔 PIN을 지우지 않아요. 'PIN을 잊었어요'로 초기화할 땐 '초기화'를 직접 입력해야 하고, 지우기 전 데이터는 서버에 따로 보관해 관리자가 되살릴 수 있어요", "폰 화면에서 그래프 날짜가 겹치거나 금액·버튼이 붙고 잘리던 곳을 정리했어요. 관심 종목 그래프의 '오늘'도 지금 가격으로 보여줘요", "홈의 지수(코스피·코스닥·나스닥 등)도 새로고침할 때마다 최신 값으로 바꾸고, 몇 시 기준인지 표시해요", "홈의 원/달러 환율도 실시간으로 보여줘요(달러 환산과 같은 값). 관심 종목에 '고른 이유' 소제목을 붙이고 거래량 배수를 소수 둘째 자리까지 보여줘요. 그래프 설명에 '주말·휴장 제외'를 붙였어요", "달러 예수금의 원화 환산도 앱을 열거나 새로고침할 때마다 실시간 원/달러 환율로 바꿔요 (예수금 상자에 기준 환율·시각 표시)", "예수금을 달러로도 넣을 수 있어요. 예수금 수정에서 줄마다 원/$를 골라요. 달러는 $1,234.56(약 1,800,000원)처럼 보여주고, 오늘 환율로 원화 환산해서 합계에 넣어요", "새로고침을 연달아 하면 '다른 기기에서 바뀐 내용이 있어요' 창이 뜨던 문제를 고쳤어요. 시세 기록처럼 앱이 알아서 저장하는 건 묻지 않고 최신 내용으로 맞춰요", "신호·관심의 오늘의 관심 종목(최고점 포함)도 새로고침하거나 앱을 열 때 현재가를 바로 받아 바꿔요 (국장은 평일 장중, 미장은 미국 장 시간)", "화면 맨 위에서 아래로 당기면 시작 화면 없이 보던 화면 그대로 새 내용만 받아 바꿔요. 새로고침해도 시작 화면이 다시 뜨지 않아요", "새로고침해도 보던 탭(내 자산, 신호·관심 등)이 그대로 유지돼요", "내 종목 시세는 앱을 열거나 새로고침할 때마다 바로 최신 값으로 받아요 (평일 장중, 장중엔 5분마다도 갱신)", "평일 아침 9시~11시에 오늘 브리핑·국장 관심 종목이 아직 안 왔으면 1분마다 다시 확인해서, 만들어지는 대로 바로 보여줘요", "브리핑 글에 '방금', '오늘' 같은 읽는 시점 기준 말 대신 날짜를 써요. 작성 시각에도 날짜를 붙여요 (예: 12월 10일 23:38 작성)", "켜기/끄기 항목은 스위치 모양으로 바꿨어요", "HD 목소리는 높낮이 조절이 안 돼서 높낮이 항목을 숨겨요", "다른 기기 변경을 불러올 때 시작 화면을 다시 띄우지 않고 그 자리에서 바꿔요", "폰·컴퓨터 등 여러 기기에서 쓸 때 다른 기기에서 먼저 바뀐 내용을 덮어쓰지 않아요. 앱을 다시 띄우면 다른 기기 변경을 불러오고, 겹치면 어느 쪽을 남길지 물어봐요", "누를 수 있는 버튼은 모두 입체감 있게 바꿔서 버튼인 게 잘 보여요", "예수금 상자에 계좌별 목록이 보이고, 수정하면 바로 바뀌어요", "읽는 속도·목소리 높낮이는 '조절하기'를 눌러 창에서 바꿔요 (스크롤하다 잘못 바뀌지 않아요)", "예수금은 전체 증권사 목록에서 골라 넣어요. 계좌를 더하거나(+ 계좌 추가) 뺄 수 있고, 저장하면 바로 위 계좌 상자에 반영돼요", "종목 수정에서도 증권사를 목록에서 골라요. 캡처로 불러올 때 예수금·종목이 들어갈 계좌를 한 번 확인해요", "증권사 이름을 하나로 맞춰요 (예: 농협나무 → 농협나무증권, 카카오 → 카카오페이증권)", "홈의 AI 브리핑 글을 없앴어요. 시장 브리핑과 오늘의 신호만 보여줘서 앱이 더 빨리 열려요", "앱을 켜 둔 채 다시 화면에 띄울 때도 새 버전을 확인해요", "'신호 기준'(익절·손절 기준, 시세 확인 간격)은 더보기로 옮겼어요", "관심 종목에서 이미 목표가(직전 고점) 근처까지 오른 종목은 빼요", "앱을 업데이트한 직후에도 처음 여는 순간부터 새 화면이 보여요", "홈의 '오늘의 신호'를 빼고(보유 종목 상자에 같은 신호가 있어요) 총 평가금액·보유 종목·익절손절 점검을 한 상자로 합쳤어요", "내 자산에서 예수금도 해당 증권사 상자 안에 보여줘요", "'이렇게 골라요'는 접어 두고 눌러서 펼쳐요", "오늘 크게 오르내리면 흐름 설명에 '흐름이 바뀔 수 있어요'를 덧붙여요", "장중 업데이트는 최근 2개만 보여주고, 이전 것은 '더보기' 버튼을 누르면 펼쳐지고, 위나 아래의 '간략하게'를 누르면 다시 접혀요", "화면 전체를 주제별 큰 상자와 항목별 작은 상자로 정리했어요: 홈 브리핑(시장 판정·지수·환율·오늘의 신호), 내 자산(계좌별 상자), 관심 종목(종목별 상자)", "홈의 내 자산을 큰 상자 하나로 묶었어요. 총 평가금액 아래 보유 종목을 작은 상자로 나누고, 익절·손절 점검도 같은 상자 안에 보여줘요", "브리핑 음성은 모두에게 같은 시장 브리핑만 읽어요. 처음 듣는 한 사람만 음성을 만들고 다른 사람은 그 음성을 그대로 받아요 (같은 목소리·속도 기준, 음성이 더 빨리 준비되고 사용량이 줄어요). 공유 음성은 이틀 지나면 지워요", "네이버·구글에서 찾은 국내 연구(한국 시장은 단기 추격보다 눌림 매수가 유리, 52주 최고가 근처 종목 강세)를 백테스트로 확인해 반영했어요. 약세장(대형주 40% 미만이 120일선 위)에는 정식 추천을 쉬어요. 지난 1년 약세장 눌림은 평균 손실이었어요"]], ["v3.1", "2026년 12월 10일", ["관심 종목 점수를 1년치 백테스트 결과로 바꿨어요. 내릴 때 거래량이 줄어든 눌림에 가장 높은 점수를 줘요 (지난 1년 기준 국장 기술점수 50점+ 신호의 손절·목표 매매 평균 +4.3%, 이긴 비율 68%)", "보유 종목과 관심 종목에 시장(코스피·코스닥·나스닥·뉴욕)과 업종(반도체 등)을 표시해요. 새 종목은 처음 추가하고 한두 시간 안에 채워져요", "더보기 → 설정 → 음성 브리핑에서 사용 방식을 고를 수 있어요: 미리 준비 / 누를 때 만들기 / 사용 안 함 (안 쓰면 시작이 더 빨라요)", "관리자 계정은 더보기 맨 아래에서 AI·AI 음성 사용량과 한도를 볼 수 있어요", "관심 종목마다 업종(예: 반도체, 바이오)과 무슨 회사인지 한 줄 설명을 보여줘요", "추천 그래프 아래 고점·저점·오늘 가격이 겹쳐 보이던 문제를 고쳤어요", "관심 종목에 추천 강도(강함·보통·약함)를 붙였어요. 강함이 없는 날은 국장·미장 각각 최고점 종목 1개를 이유와 함께 참고로 보여줘요", "AI 브리핑과 브리핑 음성이 열 때마다 다시 만들어지던 문제를 고쳤어요 (한 번 만들면 폰 저장소에 보관)", "다시 열거나 새로고침할 때 이미 받은 시세·AI 브리핑·목소리 목록·음성을 그대로 써서 시작 화면이 거의 바로 넘어가요", "시세·브리핑은 한 번 받으면 저장해 두고, 서버에서 새로 바뀌는 시각(장중 매시, 브리핑·추천 시각)이 지났을 때만 다시 받아요. 같은 내용을 반복해서 받지 않아 시작이 빨라져요", "오늘 이미 만든 AI 브리핑은 다시 만들지 않고 바로 보여줘서 시작이 빨라지고, 브리핑 듣기도 바로 돼요", "관심 종목을 국장·미장으로 나눠 미장도 추천해요 (미국 장 마감 뒤)", "관심 종목마다 적정 매수 범위(예: 20,000원~25,000원)와 목표·손절 기준을 보여줘요", "관심 종목 뉴스 점수: 이미 지난 호재보다 다가올 호재(일정이 정해진 실적·출시·계약 등)에 더 높은 점수를 줘요", "관심 종목마다 추천 이유가 보이는 그래프(고점 → 저점 → 반등)를 보여줘요", "관심 종목 대상을 코스피 상위 120개·코스닥 상위 80개로 넓혔어요", "관심 종목은 신뢰도 상(80점 이상)만 추천해요", "관심 종목 추천을 새 방식으로 바꿨어요. 내렸다가 반등을 시작한 종목에 거래량·장기 추세·최근 뉴스(AI 판정)를 더해 점수(신뢰도 상/중/하)와 추천 이유를 보여줘요. 성적표는 오늘부터 새로 집계해요", "음성 브리핑에서 '원/달러'를 '원달러'로 읽어요", "시작 화면에 지금 하는 일과 진행률(%) 막대를 보여줘요", "시작 화면에서 AI 브리핑과 음성까지 미리 준비해서, 홈이 뜨자마자 '브리핑 듣기'를 누르면 바로 들려요", "시작 화면에서 오늘 브리핑까지 불러온 뒤 홈으로 넘어가도록 변경", "앱을 열면 마지막으로 본 화면을 바로 보여주고 뒤에서 최신 시세로 새로고침해서 시작이 빨라졌어요", "AI 브리핑·캡처 불러오기가 새 구조에서도 정상 동작하도록 수정", "로그인 버튼에 '코드 보내는 중...' 표시, 테마 아래 라이트 모드 안내 추가", "고품질 AI 목소리가 로그인 뒤에도 다시 불러와지도록 수정", "앱이 GitHub에서 바로 열리도록 구조 변경: 첫 화면이 더 빨리 뜨고 라이트 모드가 폰 설정과 상관없이 제대로 적용돼요", "업데이트 공지와 업데이트 노트 추가", "그래프 기간을 일·주·월·년 각각 최근 7칸으로 바꾸고, 아래에 '6일 전 … 오늘' 표시", "시작 화면 효과를 가볍게 바꿔 일부 폰에서 먹통되던 문제 해결", "음성 브리핑에서 큰 숫자·퍼센트를 자연스럽게 읽도록 개선", "앱이 뜨자마자 '브리핑 듣기'를 눌러도 불러올 때까지 기다렸다가 읽기"]], ["v2.8", "2026년 12월 8일", ["고품질 AI 목소리(여성·남성 HD) 추가", "다크/라이트 모드 선택", "하단 탭 아이콘을 컬러로 변경", "화면 넘김 효과 8가지와 팔락 소리 추가", "시작 화면 디자인 개선"]], ["v2.5", "2026년 12월 8일", ["브리핑을 국장 개장·미장 개장 두 개로 분리", "캡처할 때 증권사가 안 보이거나 애매한 값은 직접 확인 후 반영", "음성 브리핑 목소리·속도·높낮이 설정"]], ["v2.3", "2026년 12월 8일", ["줄바꿈과 가독성 정리, 브리핑 문장을 한 줄씩", "이름이 같은 종목은 증권사로 구분"]], ["v2.2", "2026년 12월 8일", ["펀드·월말 1주 기능 제거, 주식/예수금 분리", "캡처 버튼 아래 안내 문구 정리"]], ["v2.1", "2026년 12월 8일", ["하단 탭바와 좌우로 밀어서 넘기기", "홈에 브리핑·총자산·수익 흐름", "브리핑 읽어주기, PIN 한 번만 입력", "개선 요청 버튼 중복 전송 방지"]]];const b=document.getElementById('unBtn');if(!b)return;
+<script>(function(){const N=[["v3.3", "2026년 12월 21일", ["추천 성적표에 같은 기간 지수와 비교를 넣었어요. 국장은 코스피, 미장은 나스닥과 비교해서 평균, 지수보다 몇 %p 나았는지, 지수를 이긴 비율을 보여주고, 종목마다 같은 기간 지수 등락도 함께 보여줘요", "내 자산에 미국 주식(달러)도 담을 수 있어요. 종목 추가·수정에서 '미국 주식'을 고르고 티커(예: AAPL)와 달러 평단을 넣으면, 시세를 달러로 받아오고 합계에는 원화로 바꿔 더해요. 미국 주식을 매도 반영하면 판 돈이 그 계좌의 달러 예수금으로 들어가고, 실현 손익은 매도 당시 환율로 원화 환산해요. 물타기 계산도 달러로 해요", "더보기 → 계정에 '백업 파일 받기'와 '파일로 되살리기'를 넣었어요. 파일로 받아 드라이브 등에 보관해 두면 PIN을 잊거나 휴대폰을 바꿔도 되살릴 수 있어요. 마지막 백업 날짜를 보여주고, 한 달이 넘으면 알려줘요", "관리자: 매일 9시 30분에 아침 브리핑·관심 종목·정세가 제대로 올라왔는지 자동 점검하고, 문제가 있으면 메일로 알려요. 더보기 관리자 칸에도 점검 결과가 보여요", "물타기 계산에 '💰 예수금 전부' 버튼을 넣고, 넣을 돈 칸을 누르면 그 계좌의 지금 예수금이 바로 채워져 계산돼요", "내 자산에서 손실 중인 종목에 '💧 물타기' 버튼을 넣었어요. 원하는 평균 매수가나 넣을 돈을 입력하면 더 살 수량, 필요한 돈, 새 평단과 새 손실률을 계산해요(손실 절반으로·-5%·-3% 빠른 버튼, 계좌 예수금으로 충분한지도 표시). 계산만 하고 저장하지 않아요", "추천 성적표를 바꿨어요. 파는 기준(손절선 아래면 정리, 아니면 20거래일 보유)을 그대로 적용해 계산하고, 종목마다 '보유 중 n거래일째 / 손절선에서 정리 / 20거래일 보유 후 정리'를 보여줘요. 정식 추천이 없어도 성적표가 보이고, 매일의 참고 종목 성적도 따로 쌓아서 약세장에도 판단이 맞았는지 확인할 수 있어요", "신호·관심의 '이렇게 골라요' 설명을 지금 기준(상승장에서만 추천, 오늘 정세, 수급 점수, 20거래일 보유 매도)으로 고쳤어요. 내 자산 계좌 이름이 좁은 화면에서 두 줄로 깨지던 것도 고쳤어요", "관심 종목의 파는 기준을 바꿨어요. 4년치(2023~2026)로 계좌 전체를 시뮬레이션해 보니, 직전 고점에서 바로 파는 기존 방식은 국장 연평균 +11.7%로 코스피를 그냥 들고 있기(+21.4%)보다 못했어요. '손절선(저점 -3%) 아래면 정리, 아니면 20거래일 보유'는 국장 연평균 +30%(최대 낙폭 -22.5%, 코스피는 -48.5%), 미장 +18.3%(나스닥 +17.4%)로 가장 나았어요", "국장 관심 종목 대상을 코스피 200개·코스닥 150개로 넓히고, ETF·ETN은 빼서 개별 종목만 골라요", "국장 정식 추천은 상승장(대형주 60% 이상이 120일선 위이고 코스피가 20일선 위)에서만 해요. 1년을 앞뒤 6개월로 나눠 수수료·세금까지 빼고 검증해 보니, 상승장이던 앞 6개월은 10일 뒤 평균 +5.6%였지만 약세였던 뒤 6개월은 같은 방식이 손실이었어요. 그 밖의 장에서는 최고점 1개만 참고로 보여줘요. 미장은 앞뒤 기간 모두 비용을 빼고도 플러스여서 그대로 둬요", "국장 관심 종목에 외국인·기관 수급을 넣었어요. 반등한 날 외국인과 기관이 둘 다 순매수면 +8점(지난 1년 20일 뒤 평균 +8.7%, 이긴 비율 60%), 외국인만 사고 기관이 팔면 -5점이에요. 대신 뉴스 점수는 최대 40점에서 30점으로 줄였어요. 종목 카드의 고른 이유에 반등일 외국인·기관 순매수량이 보여요", "관심 종목에 오늘의 국내외 정세를 반영해요. 매일 아침 Claude가 뉴스·유튜브로 시장 분위기와 업종별 순풍·역풍을 정리하고, 종목 업종이 순풍이면 +5점, 역풍이면 -8점, 분위기가 나쁘면 기준을 85~90점으로 올려요. 신호·관심 맨 위에 '오늘 정세'로 보여줘요", "지수 흐름도 반영해요. 지난 1년 백테스트에서 코스피가 20일선 아래일 때 추천 성적이 크게 낮아서(10일 뒤 +0.9%, 위일 땐 +3.9%) 이때는 85점·2개까지만 고르고, 5일 동안 -3% 넘게 급락한 직후엔 쉬어요", "'반등 시작 뒤면 늦지 않나' 확인: 백테스트에선 적정 매수 범위를 넘은 강한 반등이 오히려 더 이어졌어요(10일 뒤 +4.7%, 범위 안 +2.6%). 그래서 빼지 않고 '범위 위' 안내만 바꿨어요"]], ["v3.2", "2026년 12월 17일", ["폰에서 글자가 크면 내 자산 종목 그래프의 일·주·월·년 버튼이 상자 밖으로 넘치던 것을 고쳤어요. 자리가 모자라면 버튼이 아랫줄로 내려가요", "홈의 익절·손절 점검에서도 종목 이름을 보유 종목 상자와 똑같이 보여줘요 (같은 종목을 여러 증권사에 가졌을 때만 '카카오 KODEX 200'처럼 증권사를 짧게 붙여요)", "홈 지수를 소수점 두 자리로 맞췄어요(예: 23,448.50). 관심 종목 그래프의 마지막 줄을 '지금 +7.8% 저점 대비'로 바꿔, 추천 당시 반등률과 헷갈리지 않게 했어요", "아침 브리핑은 AI가 늦어도 지수·환율·시장 판정을 9시 5~8분에 먼저 보여주고, AI 글은 써지는 대로 바꿔 넣어요. 브리핑 첫 문장에 날짜가 빠지면 코드에서 붙여요", "장중 업데이트를 펼쳤을 때 '간략하게' 버튼이 두 개 뜨던 것을 고쳤어요. 이전 업데이트가 3개 이상일 때만 아래에도 접기 버튼을 보여줘요", "미장 브리핑에 미국 장 마감 뒤(한국시간 아침) '마감 결과'를 덧붙여요. 개장 직후 흐름과 마감이 달랐는지 한눈에 보여요", "홈의 시장 판정에 몇 시 브리핑 기준인지 붙였어요 (아래 지수·환율은 실시간이라 다를 수 있어요)", "업데이트 표시를 v3.2 같은 버전 대신 #1, #2 … 처럼 업데이트할 때마다 하나씩 올라가는 번호로 바꿨어요", "미장 관심 종목의 가격을 달러와 원화 두 줄로 나눠서 폰에서도 종목 이름·업종이 좁아지지 않아요. 업데이트 노트 맨 위에 닫기 버튼을 붙였어요", "PIN으로 데이터를 열지 못해도 기억해 둔 PIN을 지우지 않아요. 'PIN을 잊었어요'로 초기화할 땐 '초기화'를 직접 입력해야 하고, 지우기 전 데이터는 서버에 따로 보관해 관리자가 되살릴 수 있어요", "폰 화면에서 그래프 날짜가 겹치거나 금액·버튼이 붙고 잘리던 곳을 정리했어요. 관심 종목 그래프의 '오늘'도 지금 가격으로 보여줘요", "홈의 지수(코스피·코스닥·나스닥 등)도 새로고침할 때마다 최신 값으로 바꾸고, 몇 시 기준인지 표시해요", "홈의 원/달러 환율도 실시간으로 보여줘요(달러 환산과 같은 값). 관심 종목에 '고른 이유' 소제목을 붙이고 거래량 배수를 소수 둘째 자리까지 보여줘요. 그래프 설명에 '주말·휴장 제외'를 붙였어요", "달러 예수금의 원화 환산도 앱을 열거나 새로고침할 때마다 실시간 원/달러 환율로 바꿔요 (예수금 상자에 기준 환율·시각 표시)", "예수금을 달러로도 넣을 수 있어요. 예수금 수정에서 줄마다 원/$를 골라요. 달러는 $1,234.56(약 1,800,000원)처럼 보여주고, 오늘 환율로 원화 환산해서 합계에 넣어요", "새로고침을 연달아 하면 '다른 기기에서 바뀐 내용이 있어요' 창이 뜨던 문제를 고쳤어요. 시세 기록처럼 앱이 알아서 저장하는 건 묻지 않고 최신 내용으로 맞춰요", "신호·관심의 오늘의 관심 종목(최고점 포함)도 새로고침하거나 앱을 열 때 현재가를 바로 받아 바꿔요 (국장은 평일 장중, 미장은 미국 장 시간)", "화면 맨 위에서 아래로 당기면 시작 화면 없이 보던 화면 그대로 새 내용만 받아 바꿔요. 새로고침해도 시작 화면이 다시 뜨지 않아요", "새로고침해도 보던 탭(내 자산, 신호·관심 등)이 그대로 유지돼요", "내 종목 시세는 앱을 열거나 새로고침할 때마다 바로 최신 값으로 받아요 (평일 장중, 장중엔 5분마다도 갱신)", "평일 아침 9시~11시에 오늘 브리핑·국장 관심 종목이 아직 안 왔으면 1분마다 다시 확인해서, 만들어지는 대로 바로 보여줘요", "브리핑 글에 '방금', '오늘' 같은 읽는 시점 기준 말 대신 날짜를 써요. 작성 시각에도 날짜를 붙여요 (예: 12월 10일 23:38 작성)", "켜기/끄기 항목은 스위치 모양으로 바꿨어요", "HD 목소리는 높낮이 조절이 안 돼서 높낮이 항목을 숨겨요", "다른 기기 변경을 불러올 때 시작 화면을 다시 띄우지 않고 그 자리에서 바꿔요", "폰·컴퓨터 등 여러 기기에서 쓸 때 다른 기기에서 먼저 바뀐 내용을 덮어쓰지 않아요. 앱을 다시 띄우면 다른 기기 변경을 불러오고, 겹치면 어느 쪽을 남길지 물어봐요", "누를 수 있는 버튼은 모두 입체감 있게 바꿔서 버튼인 게 잘 보여요", "예수금 상자에 계좌별 목록이 보이고, 수정하면 바로 바뀌어요", "읽는 속도·목소리 높낮이는 '조절하기'를 눌러 창에서 바꿔요 (스크롤하다 잘못 바뀌지 않아요)", "예수금은 전체 증권사 목록에서 골라 넣어요. 계좌를 더하거나(+ 계좌 추가) 뺄 수 있고, 저장하면 바로 위 계좌 상자에 반영돼요", "종목 수정에서도 증권사를 목록에서 골라요. 캡처로 불러올 때 예수금·종목이 들어갈 계좌를 한 번 확인해요", "증권사 이름을 하나로 맞춰요 (예: 농협나무 → 농협나무증권, 카카오 → 카카오페이증권)", "홈의 AI 브리핑 글을 없앴어요. 시장 브리핑과 오늘의 신호만 보여줘서 앱이 더 빨리 열려요", "앱을 켜 둔 채 다시 화면에 띄울 때도 새 버전을 확인해요", "'신호 기준'(익절·손절 기준, 시세 확인 간격)은 더보기로 옮겼어요", "관심 종목에서 이미 목표가(직전 고점) 근처까지 오른 종목은 빼요", "앱을 업데이트한 직후에도 처음 여는 순간부터 새 화면이 보여요", "홈의 '오늘의 신호'를 빼고(보유 종목 상자에 같은 신호가 있어요) 총 평가금액·보유 종목·익절손절 점검을 한 상자로 합쳤어요", "내 자산에서 예수금도 해당 증권사 상자 안에 보여줘요", "'이렇게 골라요'는 접어 두고 눌러서 펼쳐요", "오늘 크게 오르내리면 흐름 설명에 '흐름이 바뀔 수 있어요'를 덧붙여요", "장중 업데이트는 최근 2개만 보여주고, 이전 것은 '더보기' 버튼을 누르면 펼쳐지고, 위나 아래의 '간략하게'를 누르면 다시 접혀요", "화면 전체를 주제별 큰 상자와 항목별 작은 상자로 정리했어요: 홈 브리핑(시장 판정·지수·환율·오늘의 신호), 내 자산(계좌별 상자), 관심 종목(종목별 상자)", "홈의 내 자산을 큰 상자 하나로 묶었어요. 총 평가금액 아래 보유 종목을 작은 상자로 나누고, 익절·손절 점검도 같은 상자 안에 보여줘요", "브리핑 음성은 모두에게 같은 시장 브리핑만 읽어요. 처음 듣는 한 사람만 음성을 만들고 다른 사람은 그 음성을 그대로 받아요 (같은 목소리·속도 기준, 음성이 더 빨리 준비되고 사용량이 줄어요). 공유 음성은 이틀 지나면 지워요", "네이버·구글에서 찾은 국내 연구(한국 시장은 단기 추격보다 눌림 매수가 유리, 52주 최고가 근처 종목 강세)를 백테스트로 확인해 반영했어요. 약세장(대형주 40% 미만이 120일선 위)에는 정식 추천을 쉬어요. 지난 1년 약세장 눌림은 평균 손실이었어요"]], ["v3.1", "2026년 12월 10일", ["관심 종목 점수를 1년치 백테스트 결과로 바꿨어요. 내릴 때 거래량이 줄어든 눌림에 가장 높은 점수를 줘요 (지난 1년 기준 국장 기술점수 50점+ 신호의 손절·목표 매매 평균 +4.3%, 이긴 비율 68%)", "보유 종목과 관심 종목에 시장(코스피·코스닥·나스닥·뉴욕)과 업종(반도체 등)을 표시해요. 새 종목은 처음 추가하고 한두 시간 안에 채워져요", "더보기 → 설정 → 음성 브리핑에서 사용 방식을 고를 수 있어요: 미리 준비 / 누를 때 만들기 / 사용 안 함 (안 쓰면 시작이 더 빨라요)", "관리자 계정은 더보기 맨 아래에서 AI·AI 음성 사용량과 한도를 볼 수 있어요", "관심 종목마다 업종(예: 반도체, 바이오)과 무슨 회사인지 한 줄 설명을 보여줘요", "추천 그래프 아래 고점·저점·오늘 가격이 겹쳐 보이던 문제를 고쳤어요", "관심 종목에 추천 강도(강함·보통·약함)를 붙였어요. 강함이 없는 날은 국장·미장 각각 최고점 종목 1개를 이유와 함께 참고로 보여줘요", "AI 브리핑과 브리핑 음성이 열 때마다 다시 만들어지던 문제를 고쳤어요 (한 번 만들면 폰 저장소에 보관)", "다시 열거나 새로고침할 때 이미 받은 시세·AI 브리핑·목소리 목록·음성을 그대로 써서 시작 화면이 거의 바로 넘어가요", "시세·브리핑은 한 번 받으면 저장해 두고, 서버에서 새로 바뀌는 시각(장중 매시, 브리핑·추천 시각)이 지났을 때만 다시 받아요. 같은 내용을 반복해서 받지 않아 시작이 빨라져요", "오늘 이미 만든 AI 브리핑은 다시 만들지 않고 바로 보여줘서 시작이 빨라지고, 브리핑 듣기도 바로 돼요", "관심 종목을 국장·미장으로 나눠 미장도 추천해요 (미국 장 마감 뒤)", "관심 종목마다 적정 매수 범위(예: 20,000원~25,000원)와 목표·손절 기준을 보여줘요", "관심 종목 뉴스 점수: 이미 지난 호재보다 다가올 호재(일정이 정해진 실적·출시·계약 등)에 더 높은 점수를 줘요", "관심 종목마다 추천 이유가 보이는 그래프(고점 → 저점 → 반등)를 보여줘요", "관심 종목 대상을 코스피 상위 120개·코스닥 상위 80개로 넓혔어요", "관심 종목은 신뢰도 상(80점 이상)만 추천해요", "관심 종목 추천을 새 방식으로 바꿨어요. 내렸다가 반등을 시작한 종목에 거래량·장기 추세·최근 뉴스(AI 판정)를 더해 점수(신뢰도 상/중/하)와 추천 이유를 보여줘요. 성적표는 오늘부터 새로 집계해요", "음성 브리핑에서 '원/달러'를 '원달러'로 읽어요", "시작 화면에 지금 하는 일과 진행률(%) 막대를 보여줘요", "시작 화면에서 AI 브리핑과 음성까지 미리 준비해서, 홈이 뜨자마자 '브리핑 듣기'를 누르면 바로 들려요", "시작 화면에서 오늘 브리핑까지 불러온 뒤 홈으로 넘어가도록 변경", "앱을 열면 마지막으로 본 화면을 바로 보여주고 뒤에서 최신 시세로 새로고침해서 시작이 빨라졌어요", "AI 브리핑·캡처 불러오기가 새 구조에서도 정상 동작하도록 수정", "로그인 버튼에 '코드 보내는 중...' 표시, 테마 아래 라이트 모드 안내 추가", "고품질 AI 목소리가 로그인 뒤에도 다시 불러와지도록 수정", "앱이 GitHub에서 바로 열리도록 구조 변경: 첫 화면이 더 빨리 뜨고 라이트 모드가 폰 설정과 상관없이 제대로 적용돼요", "업데이트 공지와 업데이트 노트 추가", "그래프 기간을 일·주·월·년 각각 최근 7칸으로 바꾸고, 아래에 '6일 전 … 오늘' 표시", "시작 화면 효과를 가볍게 바꿔 일부 폰에서 먹통되던 문제 해결", "음성 브리핑에서 큰 숫자·퍼센트를 자연스럽게 읽도록 개선", "앱이 뜨자마자 '브리핑 듣기'를 눌러도 불러올 때까지 기다렸다가 읽기"]], ["v2.8", "2026년 12월 8일", ["고품질 AI 목소리(여성·남성 HD) 추가", "다크/라이트 모드 선택", "하단 탭 아이콘을 컬러로 변경", "화면 넘김 효과 8가지와 팔락 소리 추가", "시작 화면 디자인 개선"]], ["v2.5", "2026년 12월 8일", ["브리핑을 국장 개장·미장 개장 두 개로 분리", "캡처할 때 증권사가 안 보이거나 애매한 값은 직접 확인 후 반영", "음성 브리핑 목소리·속도·높낮이 설정"]], ["v2.3", "2026년 12월 8일", ["줄바꿈과 가독성 정리, 브리핑 문장을 한 줄씩", "이름이 같은 종목은 증권사로 구분"]], ["v2.2", "2026년 12월 8일", ["펀드·월말 1주 기능 제거, 주식/예수금 분리", "캡처 버튼 아래 안내 문구 정리"]], ["v2.1", "2026년 12월 8일", ["하단 탭바와 좌우로 밀어서 넘기기", "홈에 브리핑·총자산·수익 흐름", "브리핑 읽어주기, PIN 한 번만 입력", "개선 요청 버튼 중복 전송 방지"]]];const b=document.getElementById('unBtn');if(!b)return;
  // 업데이트는 버전 대신 한 번 할 때마다 #1, #2 … 로 세요 (오래된 것부터 #1)
  const F=[];for(let g=N.length-1;g>=0;g--){const it=N[g][2].slice().reverse();it.forEach(t=>F.push({d:N[g][1],t}))}F.forEach((x,i)=>x.n=i+1);
  const LAST=F.length,lastD=F.length?F[F.length-1].d:'';
