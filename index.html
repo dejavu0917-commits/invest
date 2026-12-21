@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261221133945">
+<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261221134155">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#171513">
@@ -868,7 +868,7 @@ function avgDown(s,P){
   const need=T=>T>P&&T<A?Math.ceil(q*(A-T)/(T-P)):null;
   const tPct=r=>P/(1+r); // 손실률 r이 되는 평단
   const preset=[['손실 절반으로',tPct(ret/2)],['손실 -5%까지',ret<-0.05?tPct(-0.05):null],['손실 -3%까지',ret<-0.03?tPct(-0.03):null]].filter(x=>x[1]);
-  const res=n=>{n=Math.max(0,Math.floor(n));const amt=n*P,na=(q*A+n*P)/(q+n);return `<div class="row"><span>더 살 수량</span><b class="num">${n.toLocaleString('ko-KR')}주</b></div><div class="row"><span>필요한 돈 (지금 가격 기준)</span><b class="num">${won(amt)}</b></div><div class="row"><span>새 평균 매수가</span><b class="num">${won(Math.round(na))}</b></div><div class="row"><span>새 손실률 (지금 가격 기준)</span><b class="num ${cls(P/na-1)}">${pct(P/na-1)}</b></div>${cash>0?`<div class="sub" style="margin-top:4px">이 계좌 예수금 ${won(cash)} ${amt>cash?'<span class="up">→ '+won(amt-cash)+' 모자라요</span>':'으로 살 수 있어요'}</div>`:''}`};
+  const res=n=>{n=Math.max(0,Math.floor(n));const amt=n*P,na=(q*A+n*P)/(q+n);return `<div class="row"><span>더 살 수량</span><b class="num">${n.toLocaleString('ko-KR')}주</b></div><div class="row"><span>필요한 돈 (지금 가격 기준)</span><b class="num">${won(amt)}</b></div><div class="row"><span>새 평균 매수가</span><b class="num">${won(Math.round(na))}</b></div><div class="row"><span>새 손실률 (지금 가격 기준)</span><b class="num ${cls(P/na-1)}">${pct(P/na-1)}</b></div>${cash>0?`<div class="sub" style="margin-top:4px">이 계좌 예수금 ${won(cash)}${amt>cash?' <span class="up">→ '+won(amt-cash)+' 모자라요</span>':'으로 살 수 있어요'}</div>`:''}`};
   $('sheetHost').innerHTML=`<div class="sheet"><form onsubmit="return false"><h3>💧 물타기 계산 · ${esc(s.name)}</h3>
     <div class="sub num">${q}주 · 평균 ${won(A)} · 지금 ${won(P)} · <span class="${cls(ret)}">${pct(ret)}</span></div>
     <div class="sub" style="margin:8px 0">평단을 지금 가격과 똑같이 만들려면 끝없이 사야 해서 불가능해요. 가까워질수록 필요한 돈이 급격히 늘어나요. 그래서 원하는 평단이나 넣을 돈으로 계산해요.</div>
