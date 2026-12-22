@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261222112532">
+<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261222113031">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#171513">
@@ -664,7 +664,7 @@ async function fixCodes(){
   const uniq=[...new Map(miss.map(s=>[key(s),s])).values()].slice(0,10);
   fixBusy=true;
   try{
-    const r=await window.__findCodes(uniq.map(s=>({name:String(s.name).trim(),usd:isUsd(s)})));let ch=0;
+    const r=await window.__findCodes(uniq.map(s=>({name:String(s.name).trim(),usd:isUsd(s)})));if(!Array.isArray(r)||r.length!==uniq.length)return;let ch=0;
     uniq.forEach((s,i)=>{tried[key(s)]=1;const x=r[i];if(x&&x.code)S.stocks.forEach(t=>{if(!t.code&&key(t)===key(s)){t.code=x.code;ch++}})});
     try{localStorage.setItem('codeTried',JSON.stringify(tried))}catch(e){}
     if(ch){save();render();try{window.__live&&window.__live(true)}catch(e){}}
