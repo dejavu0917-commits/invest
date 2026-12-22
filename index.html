@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261222113031">
+<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261222113417">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#171513">
@@ -424,6 +424,7 @@ window.claude=(function(){
     livePend=call('api_live',TOKEN,ask).then(r=>{livePend=null;if(!r||!Object.keys(r).length)return;if(!cache)return;const mine={};if(r.FX_USDKRW&&r.FX_USDKRW.p>0){window.__fxLive=r.FX_USDKRW;try{localStorage.setItem('usdkrw',String(r.FX_USDKRW.p))}catch(e){}}if(Object.keys(r).some(k=>/^IDX_/.test(k))){window.__idxLive=window.__idxLive||{};Object.keys(r).forEach(k=>{if(/^IDX_/.test(k))window.__idxLive[k]=r[k]})}if(r.FX_USDKRW||window.__idxLive){try{window.__onFx&&window.__onFx()}catch(e){}}Object.keys(r).forEach(k=>{livePx[k]=r[k];if(codes.indexOf(k)>=0||uh.indexOf(k)>=0)mine[k]=r[k]});cache.prices=Object.assign({},cache.prices||{},mine);applyPk();try{ls('poll_cache',JSON.stringify(cache))}catch(e){}notify()}).catch(()=>{livePend=null})}
   window.__live=live;
   // 미국 티커(AAPL)를 네이버 해외 시세 코드(AAPL.O 나스닥, .N 뉴욕, .K 기타)로 찾아요
+  window.__pollCheck=()=>{try{if(!cache||pending)return;const ck=allCodes().slice().sort().join(',');if(ls('poll_codes')!==ck)refresh(true)}catch(e){}};
   window.__findCodes=async list=>{await ready;if(!TOKEN)return[];try{return await call('api_findCodes',TOKEN,list)||[]}catch(e){return[]}};
   window.__resolveUs=async t=>{await ready;t=String(t||'').toUpperCase();if(!t||!TOKEN)return null;const c=[t+'.O',t+'.N',t+'.K',t+'.A'];try{const r=await call('api_live',TOKEN,c);for(const k of c)if(r&&r[k]&&r[k].p>0)return k}catch(e){}return null};
   window.__softRefresh=()=>Promise.all([refresh(true).catch(()=>{}).then(()=>live(true)),window.__syncCheck?window.__syncCheck():null]);
@@ -671,7 +672,7 @@ async function fixCodes(){
   }finally{fixBusy=false}
 }
 function render(){
-  setTimeout(()=>{try{fixCodes()}catch(e){}},1500);
+  setTimeout(()=>{try{fixCodes()}catch(e){}try{window.__pollCheck&&window.__pollCheck()}catch(e){}},1500);
   ['fund','monthly','otherFunds','fundLog'].forEach(k=>{if(k in S){delete S[k];if(!S.example)setTimeout(save,0)}});
   $('banner').innerHTML=S.example?'<div class="banner">지금 보이는 건 <b>예시 데이터</b>예요. 종목을 수정하거나 추가하면 내 데이터로 바뀌어요. <button id="clearEx" style="margin-left:6px;min-height:32px">예시 지우고 시작</button></div>':'';
   if(S.example)$('clearEx').onclick=()=>{S={example:false,rules:{target:15,stop:-10},stocks:[]};save();render()};
