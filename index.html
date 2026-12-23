@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261223111243">
+<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261223111832">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#171513">
@@ -244,7 +244,7 @@ window.__ld=(t,a,b)=>{const e=document.getElementById("ldTip");if(e&&t)e.textCon
           · 🛑 파는 기준: 손절선(저점 -3%) 아래면 정리, 아니면 20거래일(약 한 달) 보유. 4년치 검증(비용 포함)에서 직전 고점에서 바로 파는 것보다 성적이 좋았어요<br>
           · 모든 기준은 과거 데이터 검증(수수료·세금 포함)으로 정했어요. RSI 과매수·과매도처럼 효과가 확인되지 않은 지표는 쓰지 않아요<br>
           · <b>⚠ 정직한 성적:</b> 그때그때의 시총 상위 명단으로 2022년 6월~2026년 12월을 다시 검증하면, 이 방식으로 5종목씩 사고판 계좌는 연평균 국장 +3.6%·미장 약 0%로 코스피(+17%)·나스닥(+17.8%)을 그냥 들고 있기보다 못했어요. 추천은 참고용으로만 보세요</div></details>
-        <div class="sh"><h2>오늘의 관심 종목</h2><span id="pkAt"></span></div>
+        <div class="sh"><h2>오늘의 관심 종목</h2><span id="pkAt" style="white-space:pre-line;text-align:right;flex:none;font-size:12px;line-height:1.35"></span></div>
         <div class="seg" style="margin-bottom:10px"><button data-pk="kr">🇰🇷 국장</button><button data-pk="us">🇺🇸 미장</button></div>
         <div class="card" id="pk"></div>
       </section>
@@ -814,7 +814,7 @@ function renderPicks(all){
   const sg=n=>(n>0?'+':'')+n+'%',cl=n=>n>0?'up':n<0?'down':'mute';
   const st=x=>x.strength||(x.score>=80?'강함':x.score>=70?'보통':'약함'),gc=g=>g==='강함'?'#2fd38a':g==='보통'?'#f5c518':'#9aa0a6',gi=g=>g==='강함'?'🟢':g==='보통'?'🟡':'⚪';
   const nc=v=>v==='호재'?'up':v==='악재'?'down':'mute';
-  $('pkAt').textContent=o.basis?(+o.basis.slice(5,7))+'/'+(+o.basis.slice(8))+(w==='us'?' 미국':'')+(o.live?' 장중':w==='us'||o.live===0?' 마감':'')+' 기준'+(o.at?' · '+new Date(o.at+9*3600e3).toISOString().slice(11,16)+' 갱신':''):'';
+  $('pkAt').textContent=o.basis?(+o.basis.slice(5,7))+'/'+(+o.basis.slice(8))+(w==='us'?' 미국':'')+(o.live?' 장중':w==='us'||o.live===0?' 마감':'')+' 기준'+(o.at?'\n'+new Date(o.at+9*3600e3).toISOString().slice(11,16)+' 갱신':''):'';
   // 안내 글은 첫 문장만 보여주고 나머지는 '자세히'로 접어요
   const nt=String(o.note||''),ni=nt.search(/[.!?]\s/),n1=ni>0?nt.slice(0,ni+1):nt,n2=ni>0?nt.slice(ni+1).trim():'';
   const md=o.mood,mdC=s=>s>=1?'up':s<=-1?'down':'mute',mdL=s=>s>=2?'매우 좋음':s>=1?'좋음':s<=-2?'매우 나쁨':s<=-1?'나쁨':'보통';
