@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261223143902">
+<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261223144203">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#171513">
@@ -679,10 +679,10 @@ let triedMem=null; // 저장이 막힌 브라우저에서도 계속 되묻지 �
 const codeTried=()=>{if(triedMem)return triedMem;try{const o=JSON.parse(localStorage.getItem('codeTried2')||'{}');triedMem=o&&typeof o==='object'?o:{}}catch(e){triedMem={}}return triedMem};
 const needCode=s=>!S.example&&!s.code&&!s.noCode&&!!String(s.name||'').trim();
 // 내 자산 카드: 오늘 오르는지 내리는지 + 내 보유분이 그만큼 얼마 움직였는지 (장이 닫혀 있으면 '오늘' 대신 거래된 날짜)
+function prevClose(cu,c,us){if(!(c>-100))return cu;const r=cu/(1+c/100);for(const t of us?[.01]:[1000,500,100,50,10,5,1]){const p=Math.round(r/t)*t;if(p>0&&Math.abs((cu/p-1)*100-c)<=.0051)return us?Math.round(p*100)/100:p}return r}
 function dayLine(s,val){const q=s.code&&typeof live!=='undefined'&&live[s.code];if(!q||q.chg==null||!isFinite(+q.chg))return '';
-  // 전날 종가를 알면 그걸로 정확히 계산하고(퍼센트와 맞을 때만), 모르면 퍼센트로 거꾸로 계산해요
-  const c=+q.chg,td=tradeDay(isUsd(s),q),pv=series(s).filter(x=>x.d<td).pop(),cu=curPrice(s),ok=pv&&+pv.p>0&&Math.abs((cu/pv.p-1)*100-c)<.03;
-  const d=ok?(cu-pv.p)*s.qty:c>-100?val-val/(1+c/100):0,u=isUsd(s),fx=u?usdRate()||0:0,sg=d>0?'+':'',amt=u?d:Math.round(d);
+  // 퍼센트는 소수 둘째 자리까지라 거꾸로 계산하면 몇 원씩 어긋나요. 호가 단위에 맞는 전날 종가를 찾아 정확히 계산해요
+  const c=+q.chg,cu=curPrice(s),pv=prevClose(cu,c,isUsd(s)),d=(cu-pv)*s.qty,u=isUsd(s),fx=u?usdRate()||0:0,sg=d>0?'+':'',amt=u?d:Math.round(d);
   return `<div class="num" style="font-size:14px;margin-top:4px">${dayWord(s,q)} <b class="${cls(c)}">${c>0?'▲ ':c<0?'▼ ':''}${Math.abs(c).toFixed(2)}%</b>${c?` <span class="${cls(c)}">${sg}${mOf(s)(amt)}${fx?' <span style="display:inline-block;white-space:nowrap">(약 '+sg+mOf({})(Math.round(d*fx))+')</span>':''}</span>`:' <span class="sub">변동 없음</span>'}</div>`}
 function codeWarn(s){if(!needCode(s))return '';const t=codeTried()[codeKeyOf(s)];
   return `<div style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button type="button" data-fixcode="${esc(s.id)}" style="flex:none;min-height:34px;font-size:13px;padding:0 10px;border-color:var(--kp)">${t?'⚠️ 코드 확인 필요':'🔍 코드 찾는 중'}</button><span class="sub" style="font-size:12px;flex:1 1 130px;min-width:0">${t?'코드가 없어 시세와 알림이 안 붙어요. 눌러서 골라 주세요.':'직접 고르려면 누르세요.'}</span></div>`}
