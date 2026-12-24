@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261224101501">
+<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261224104501">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#171513">
@@ -577,12 +577,12 @@ function applyLive(){
 function watchPrices(){
   if(!db||liveUnsub)return;
   try{db.collection('history').onSnapshot(qs=>{hist={};qs.docs.forEach(d=>{const v=d.data()||{};if(Array.isArray(v.closes))hist[d.id]=v.closes.filter(x=>x&&x.d&&+x.p>0).map(x=>({d:String(x.d),p:+x.p}))});render()},()=>{})}catch(e){}
-  try{db.doc('briefing/today').onSnapshot(d=>{mkt=d.exists?d.data():null;window.__mktReady=true;renderMkt();try{if(S.cashUsd&&Object.keys(S.cashUsd).length)render()}catch(e){}},()=>{window.__mktReady=true})}catch(e){}
+  try{db.doc('briefing/today').onSnapshot(d=>{mkt=d.exists?d.data():null;window.__mktReady=true;renderMkt();try{if(S.cashUsd&&Object.keys(S.cashUsd).length)bgRender()}catch(e){}},()=>{window.__mktReady=true})}catch(e){}
   try{db.doc('picks/today').onSnapshot(d=>renderPicks(d.exists?d.data():null),()=>{})}catch(e){}
   try{liveUnsub=db.collection('prices').onSnapshot(qs=>{
     live={};let latest=0;qs.docs.forEach(d=>{const v=d.data()||{};live[d.id]={p:+v.p||0,at:+v.at||0,name:String(v.name||''),chg:typeof v.chg==='number'?v.chg:null,td:String(v.td||'')};latest=Math.max(latest,+v.at||0)});
     if(latest)$('liveAt').textContent='시세 자동 갱신 '+new Date(latest).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
-    if(!S.example&&applyLive()){save(true)}render();
+    if(!S.example&&applyLive()){save(true)}bgRender();
   },()=>{})}catch(e){}
 }
 let watchSent='';
@@ -795,7 +795,14 @@ function pickCode(s){
   f.onsubmit=e=>{e.preventDefault();go()};go();
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fixcode]');if(!b)return;const s=S.stocks.find(x=>String(x.id)===b.dataset.fixcode);if(s)pickCode(s)});
+let prMsg={},prWait=0;
+const prBusy=()=>{const a=document.activeElement;return !!(a&&a.closest&&a.closest('.pricein')&&a.value!=='')};
+const bgRender=()=>{if(prBusy())prWait=1;else render()};
+document.addEventListener('focusout',e=>{if(e.target.closest&&e.target.closest('.pricein'))setTimeout(()=>{if(prWait&&!prBusy())render()},500)});
+document.addEventListener('input',e=>{const f=e.target.closest&&e.target.closest('.pricein');if(!f)return;const b=f.closest('[data-id]');delete prMsg[b.dataset.id];const x=b.querySelector('[data-pe]');if(x)x.remove()});
+const prSay=(el,m)=>{let x=el.querySelector('[data-pe]');if(!x){x=document.createElement('div');x.dataset.pe=1;x.className='sub up';x.style.marginTop='6px';el.querySelector('.pricein').parentElement.after(x)}x.textContent=m};
 function render(){
+  prWait=0;
   setTimeout(()=>{try{fixCodes()}catch(e){}try{window.__pollCheck&&window.__pollCheck()}catch(e){}},1500);
   ['fund','monthly','otherFunds','fundLog'].forEach(k=>{if(k in S){delete S[k];if(!S.example)setTimeout(()=>save(true),0)}});
   $('banner').innerHTML=S.example?'<div class="banner">지금 보이는 건 <b>예시 데이터</b>예요. 종목을 수정하거나 추가하면 내 데이터로 바뀌어요. <button id="clearEx" style="margin-left:6px;min-height:32px">예시 지우고 시작</button></div>':'';
@@ -825,11 +832,13 @@ function render(){
   // 예수금도 같은 증권사 상자 안에 보여주고, 주식 없이 예수금만 있는 계좌는 따로 상자를 만들어요
   if(S.cash&&!S.cashBy){S.cashBy={'나무증권':+S.cash};delete S.cash}
   const cbAll=S.cashBy||{},cuAll=S.cashUsd||{},fxR=usdRate();window.__needFx=Object.values(cuAll).some(v=>+v>0);Object.keys(cbAll).concat(Object.keys(cuAll)).forEach(k=>{if((+cbAll[k]>0||+cuAll[k]>0)&&!nhGroups[k])nhGroups[k]=[]});
+  const prOld={};document.querySelectorAll('#nh [data-id] .pricein input').forEach(i=>{const on=document.activeElement===i;if(i.value!==''||on)prOld[i.closest('[data-id]').dataset.id]={v:i.value,on}});
   $('nh').innerHTML=Object.entries(nhGroups).map(([k,arr])=>{const u0=+cuAll[k]||0,c0=(+cbAll[k]||0)+u0*fxR,v=arr.reduce((a,s)=>a+krwOf(s,signal(s).cur*s.qty),0),p=arr.reduce((a,s)=>a+krwOf(s,s.avg*s.qty),0);
     return `<div class="card"><div class="row" style="flex-wrap:wrap;row-gap:2px"><b style="font-size:16px;white-space:nowrap">${esc(k?brokerName(k):'계좌 미지정')}</b><span class="num" style="font-size:14px;margin-left:auto;text-align:right;white-space:normal">평가 ${won(v+c0)} <span class="${cls(v-p)}">${p?'('+pct((v-p)/p)+')':''}</span></span></div>${arr.map(nhOne).join('')}${+cbAll[k]>0?`<div class="sbx row"><span>예수금${u0>0?' (원화)':''}</span><b class="num">${won(+cbAll[k])}</b></div>`:''}${u0>0?`<div class="sbx row"><span>예수금 (달러)</span><b class="num">${usdW(u0)}</b></div>`:''}</div>`}).join('')||'<div class="card sub">아직 종목이 없어요. 아래에서 추가해 주세요.</div>';
   document.querySelectorAll('#nh [data-id]').forEach(el=>{
     const s=S.stocks.find(x=>x.id===el.dataset.id);
-    el.querySelector('form').onsubmit=e=>{e.preventDefault();const v=+e.target.querySelector('input').value,cu=curPrice(s),no=m=>{let x=el.querySelector('[data-pe]');if(!x){x=document.createElement('div');x.dataset.pe=1;x.className='sub up';x.style.marginTop='6px';e.target.parentElement.after(x)}x.textContent=m};if(!(v>0))return no('가격을 0보다 큰 숫자로 적어 주세요.');if(cu>0&&(v/cu>20||v/cu<.05))return no('지금 기록된 가격('+mOf(s)(cu)+')과 너무 달라요. 1주 가격이 맞는지 확인해 주세요.');const t=tradeDay(isUsd(s));s.prices=s.prices.filter(x=>x.d<t);s.prices.push({d:t,p:v});save();render()};
+    el.querySelector('form').onsubmit=e=>{e.preventDefault();const v=+e.target.querySelector('input').value,cu=curPrice(s),no=m=>{prMsg[s.id]={m,t:Date.now()};prSay(el,m)};if(!(v>0))return no('가격을 0보다 큰 숫자로 적어 주세요.');if(cu>0&&(v/cu>20||v/cu<.05))return no('지금 기록된 가격('+mOf(s)(cu)+')과 너무 달라요. 1주 가격이 맞는지 확인해 주세요.');const t=tradeDay(isUsd(s));s.prices=s.prices.filter(x=>x.d<t);s.prices.push({d:t,p:v});delete prMsg[s.id];e.target.reset();save();render()};
+    {const o=prOld[el.dataset.id],i=el.querySelector('.pricein input');if(o){i.value=o.v;if(o.on)try{i.focus({preventScroll:true})}catch(e){}}const m=prMsg[el.dataset.id];if(m){if(Date.now()-m.t<20000)prSay(el,m.m);else delete prMsg[el.dataset.id]}}
     el.querySelector('[data-edit]').onclick=()=>editStock(s);
     const ad=el.querySelector('[data-avgdn]');if(ad)ad.onclick=()=>avgDown(s,signal(s).cur);
   });
