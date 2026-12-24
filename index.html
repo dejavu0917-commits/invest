@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261225013456">
+<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261225014139">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0f1114">
@@ -1410,6 +1410,7 @@ function fxOut(A){const b=fxB(A),c=fxCase(A,b,0),sg=v=>(v>0?'+':v<0?'−':'')+wo
   return `<div class="fxv"><div class="sub">달러 자산 ${amt(usdF(c.us))}</div><div class="num">${anB?`${amt(won(Math.round(A.usd)))} → <b>${amt(won(Math.round(c.val)))}</b> <span class="${cls(c.diff)}">(${amt(sg(c.diff))})</span>`:`<b>${amt(won(Math.round(c.val)))}</b>`}</div></div>${[1,-1].map(g=>{const x=fxCase(A,b,g*anP);return `<div class="anf"><span>환율이 ${anP}% ${g>0?'오르면':'내리면'} <span class="sub num">(${fxN(b)}→${fxN(x.to)}원)</span></span><b class="num ${g>0?'up':'down'}">약 ${amt(sg(x.d))}<small> ${g>0?'+':'−'}${Math.abs(x.pc).toFixed(2)}%</small></b></div>`}).join('')}`}
 function fxHtml(A){const b=fxB(A);return `<div class="fxb"><label for="fxIn">기준 환율 (원)</label><input id="fxIn" type="text" inputmode="decimal" autocomplete="off" value="${Math.round(b*10)/10}"><button type="button" id="fxBk" ${anB?'':'hidden'}>현재 환율로 되돌리기</button></div><input id="fxSl" type="range" min="${fxLo(A)}" max="${fxHi(A)}" step="1" value="${Math.min(fxHi(A),Math.max(fxLo(A),Math.round(b)))}" aria-label="기준 환율"><div class="err" id="fxEr"></div><div class="seg" role="group" aria-label="환율 변동 폭">${[1,5,10].map(p=>`<button type="button" data-fp="${p}" class="${anP===p?'on':''}" aria-pressed="${anP===p}">±${p}%</button>`).join('')}</div><div id="fxO">${fxOut(A)}</div><div class="sub" style="margin-top:8px">주가는 그대로라고 가정했어요. %는 총자산 기준이에요. 바꾼 환율은 이 화면에서만 쓰고 저장하지 않아요.</div>`}
 function anBind(el,A){
+  if(!el.__cap){el.__cap=1;el.addEventListener('click',e=>{const x=document.activeElement;if(x&&x.id==='fxIn'&&e.target.closest('button,summary,a'))x.blur()},true)} // 아이폰은 버튼을 눌러도 커서가 칸에 남아요
   el.querySelectorAll('[data-fp]').forEach(b=>b.onclick=()=>{anP=+b.dataset.fp;renderAna()});
   if($('anFx'))$('anFx').onclick=e=>{e.target.textContent='받는 중...';try{window.__live(true)}catch(x){}setTimeout(renderAna,4000)};
   el.querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>{rsP=b.dataset.rp;renderAna()});el.querySelectorAll('[data-rsa]').forEach(b=>b.onclick=()=>{const r=S.sells.find(x=>x.id===b.dataset.rsa);if(r)sellAvg(r)});
