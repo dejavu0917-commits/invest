@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261224095501">
+<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261224101501">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#171513">
@@ -531,7 +531,7 @@ function editCash(){
   draw()}
 const shortB=b=>/카카오/.test(b||'')?'카카오':/나무/.test(b||'')?'나무':/토스/.test(b||'')?'토스':(b||'').replace(/증권$/,'');
 function nhTitle(){const bs=[...new Set(S.stocks.map(s=>s.broker||''))];return bs.length===1&&bs[0]?brokerName(bs[0])+' 주식':'보유 주식'}
-const pct=n=>(n>0?'+':'')+(n*100).toFixed(1)+'%';
+const pct=n=>!isFinite(n)?'-':(n>0?'+':'')+(n*100).toFixed(1)+'%';
 const cls=n=>n>0?'up':n<0?'down':'mute';
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const ym=()=>today().slice(0,7);
@@ -593,7 +593,8 @@ function syncWatch(){
   db.collection('config').doc('watch').set({codes,intervalHours:S.refreshH||1,at:Date.now()}).catch(()=>{watchSent=''});
 }
 let booted=false;
-window.__applyRemote=(d,quiet)=>{if(!d||!Array.isArray(d.stocks))return false;S=d;clearTimeout(saveTimer);window.__dirty=false;window.__userDirty=false;
+const fillS=o=>{o.rules=Object.assign({target:15,stop:-10},o.rules||{});o.stocks=(Array.isArray(o.stocks)?o.stocks:[]).filter(x=>x&&typeof x==='object');o.stocks.forEach(x=>{if(x.id==null)x.id=uid();x.id=String(x.id);x.name=String(x.name||'이름 없음');x.qty=+x.qty||0;x.avg=+x.avg||0;x.prices=Array.isArray(x.prices)?x.prices.filter(p=>p&&p.d&&+p.p>0):[]});if(!Array.isArray(o.sells))o.sells=[];return o};
+window.__applyRemote=(d,quiet)=>{if(!d||!Array.isArray(d.stocks))return false;S=fillS(d);clearTimeout(saveTimer);window.__dirty=false;window.__userDirty=false;
   try{if(!S.example&&applyLive())save(true)}catch(e){}render();try{$('saved').textContent='다른 기기 내용으로 맞췄어요 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}catch(e){}setTimeout(syncWatch,0);if(quiet)return true;
   const t=document.createElement('div');t.textContent='다른 기기에서 바뀐 내용을 불러왔어요';t.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:99;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;font-weight:600';document.body.appendChild(t);setTimeout(()=>t.remove(),2500);return true};
 // 다른 기기에서 먼저 바뀐 내용이 있을 때 어떻게 할지 물어봐요
@@ -630,7 +631,7 @@ async function boot(){
       docRef=db.collection('data/users/'+id).doc('portfolio');
       setTimeout(()=>{watchPrices();syncWatch()},0);
       const snap=await docRef.get();const d=snap.exists?snap.data():null;
-      if(d&&d.json){S=JSON.parse(d.json);clearTimeout(saveTimer);booted=true;if(!S.example&&S.stocks.some(isEx)){S.stocks=S.stocks.filter(x=>!isEx(x));S.snaps={};S.daily=[];if(!S.stocks.length&&!(S.sells||[]).length&&!Object.keys(S.cashBy||{}).length&&!Object.keys(S.cashUsd||{}).length)S=Object.assign(sample(),{rules:S.rules||{target:15,stop:-10}});else save(true)}render()}
+      if(d&&d.json){S=fillS(JSON.parse(d.json));clearTimeout(saveTimer);booted=true;if(!S.example&&S.stocks.some(isEx)){S.stocks=S.stocks.filter(x=>!isEx(x));S.snaps={};S.daily=[];if(!S.stocks.length&&!(S.sells||[]).length&&!Object.keys(S.cashBy||{}).length&&!Object.keys(S.cashUsd||{}).length)S=Object.assign(sample(),{rules:S.rules||{target:15,stop:-10}});else save(true)}render()}
       else if(loc&&!loc.example){booted=true;save(true)}
       booted=true;
       $('saved').textContent=S.example?'':window.__pendLost?'인터넷이 끊겼을 때 바꾼 내용은, 그 뒤 다른 기기에서 바뀐 내용이 있어 반영하지 않았어요':'암호화해서 저장됨';
@@ -667,7 +668,7 @@ function checks(s){
 }
 const isIdx=s=>/KODEX ?200|TIGER ?200|코스피|KOSPI|코스닥|S&P|나스닥|NASDAQ|지수/i.test(String(s&&s.name||''))||['069500','102110','229200','360750','133690'].includes(String(s&&s.code||''));
 function signal(s){
-  const cur=curPrice(s),ret=(cur-s.avg)/s.avg,ser=series(s),ps=ser.map(x=>x.p),n=ps.length;
+  const cur=curPrice(s),ret=+s.avg>0?(cur-s.avg)/s.avg:0,ser=series(s),ps=ser.map(x=>x.p),n=ps.length;
   const R=rt(s),T=R.t/100,L=R.l/100;
   let trend=null,ma5=null,ma20=null;
   if(n>=10){ma5=mean(ps.slice(-5));ma20=mean(ps.slice(-20));trend=ma5>ma20*1.01?'up':ma5<ma20*.99?'down':'flat'}
@@ -828,7 +829,7 @@ function render(){
     return `<div class="card"><div class="row" style="flex-wrap:wrap;row-gap:2px"><b style="font-size:16px;white-space:nowrap">${esc(k?brokerName(k):'계좌 미지정')}</b><span class="num" style="font-size:14px;margin-left:auto;text-align:right;white-space:normal">평가 ${won(v+c0)} <span class="${cls(v-p)}">${p?'('+pct((v-p)/p)+')':''}</span></span></div>${arr.map(nhOne).join('')}${+cbAll[k]>0?`<div class="sbx row"><span>예수금${u0>0?' (원화)':''}</span><b class="num">${won(+cbAll[k])}</b></div>`:''}${u0>0?`<div class="sbx row"><span>예수금 (달러)</span><b class="num">${usdW(u0)}</b></div>`:''}</div>`}).join('')||'<div class="card sub">아직 종목이 없어요. 아래에서 추가해 주세요.</div>';
   document.querySelectorAll('#nh [data-id]').forEach(el=>{
     const s=S.stocks.find(x=>x.id===el.dataset.id);
-    el.querySelector('form').onsubmit=e=>{e.preventDefault();const v=+e.target.querySelector('input').value;if(!(v>0))return;const t=tradeDay(isUsd(s));s.prices=s.prices.filter(x=>x.d<t);s.prices.push({d:t,p:v});save();render()};
+    el.querySelector('form').onsubmit=e=>{e.preventDefault();const v=+e.target.querySelector('input').value,cu=curPrice(s),no=m=>{let x=el.querySelector('[data-pe]');if(!x){x=document.createElement('div');x.dataset.pe=1;x.className='sub up';x.style.marginTop='6px';e.target.parentElement.after(x)}x.textContent=m};if(!(v>0))return no('가격을 0보다 큰 숫자로 적어 주세요.');if(cu>0&&(v/cu>20||v/cu<.05))return no('지금 기록된 가격('+mOf(s)(cu)+')과 너무 달라요. 1주 가격이 맞는지 확인해 주세요.');const t=tradeDay(isUsd(s));s.prices=s.prices.filter(x=>x.d<t);s.prices.push({d:t,p:v});save();render()};
     el.querySelector('[data-edit]').onclick=()=>editStock(s);
     const ad=el.querySelector('[data-avgdn]');if(ad)ad.onclick=()=>avgDown(s,signal(s).cur);
   });
