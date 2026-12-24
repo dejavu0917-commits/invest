@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261224181501">
+<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261224183001">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0f1114">
@@ -1474,15 +1474,19 @@ function renderMail(){
 window.__prefsNew=()=>{try{renderMail()}catch(e){}};
 // ---------- 지난 알림 ----------
 // 메일로 보낸 알림은 서버 기록을, 메일을 안 켠 종류는 앱이 열릴 때 직접 살펴서 만들어요. 앱이 만든 기록은 내 자료와 함께 암호화돼 저장돼요
-let nfSrv=[],nfAt=0,nfT=0,nfAll=false,nfPrev=null;
+let nfSrv=[],nfOk=false,nfAt=0,nfT=0,nfAll=false,nfPrev=null;
 const NFK={alerts:['trending-up','종목 신호','stock'],weekly:['calendar','주간 요약','home'],picks:['award','관심 종목','pick'],capture:['save','캡처 확인','stock']};
 const nfBox=()=>{const o=S.nf&&typeof S.nf==='object'?S.nf:{};if(!o.st||typeof o.st!=='object')o.st={};if(!Array.isArray(o.items))o.items=[];o.seen=+o.seen||0;return o};
 const nfMerge=()=>{const N=S.example?{items:[],seen:0}:nfBox();return nfSrv.map(x=>Object.assign({m:1},x)).concat(N.items).filter(x=>x&&x.t&&+x.at>0).sort((a,b)=>b.at-a.at)};
 async function nfLoad(force){const me=acct&&acct.me();if(!me||!me.prefs||!Object.values(me.prefs).some(Boolean)){if(nfSrv.length){nfSrv=[];nfRender()}return}
-  if(!force&&Date.now()-nfAt<60e3)return;nfAt=Date.now();try{const r=await acct.hist();nfSrv=(Array.isArray(r)?r:[]).filter(x=>x&&NFK[x.k]);nfRender()}catch(e){}}
-function nfScan(){
+  if(!force&&Date.now()-nfAt<60e3)return;nfAt=Date.now();try{const r=await acct.hist();nfSrv=(Array.isArray(r)?r:[]).filter(x=>x&&NFK[x.k]);nfOk=true;nfRender()}catch(e){if(/bad_fn/.test(e&&e.message||''))nfOk=true}}
+async function nfScan(){
   if(!booted||S.example||!S.stocks||!acct||!acct.me())return;
-  const pf=acct.me().prefs||{},N=nfBox(),st=N.st,now=Date.now(),td=today();let ch=0;
+  if(!nfOk&&Object.values(acct.me().prefs||{}).some(Boolean)){await nfLoad(true);if(!nfOk)return} // 메일 기록을 먼저 봐야 겹치지 않아요
+  if(!booted||S.example||!S.stocks||!acct||!acct.me())return;
+  const p0=acct.me().prefs||{},pf={},N=nfBox(),st=N.st,now=Date.now(),td=today();let ch=0;
+  Object.keys(NFK).forEach(k=>{pf[k]=!!p0[k]&&nfSrv.some(x=>x.k===k)}); // 메일을 켰어도 서버 기록이 아직 없는 종류는 앱이 채워요
+  if(N.v!==2){N.v=2;Object.keys(st).forEach(k=>{if(/^(z\||d\|)|^(wk|cap)$/.test(k))delete st[k]})}
   const add=(k,t,x)=>{N.items.push({at:now+ch,k,t,x});ch++},set=(k,v)=>{if(st[k]!==v){if(v)st[k]=v;else delete st[k];return true}return false};let sv=false;const keys={};
   S.stocks.forEach(s=>{const q=s.code&&live[s.code];if(!q||!(+q.p>0)||!(+s.avg>0)||!(+s.qty>0)||avgIssue(s))return;
     const R=rt(s),r=signal(s).ret*100,k='z|'+(s.broker||'')+'|'+s.code,was=st[k]||'';keys[k]=1;let z=r>=R.t?'up':r<=R.l?'down':'';if(!z&&was==='up'&&r>=R.t-2)z='up';if(!z&&was==='down'&&r<=R.l+2)z='down';
@@ -1512,7 +1516,7 @@ function nfRender(){
 // 알림 탭을 열면 읽은 것으로 표시해요. 새 알림 점은 탭을 떠날 때까지 남겨요
 function nfOpen(){if(S.example||!booted){nfRender();return}const N=nfBox(),L=nfMerge(),mx=L.length?L[0].at:0;if(nfPrev==null)nfPrev=N.seen;if(mx>N.seen){N.seen=mx;S.nf=N;save(true)}nfRender();nfLoad()}
 window.__nfTab=k=>{try{if(k==='mail')nfOpen();else if(nfPrev!=null){nfPrev=null;nfRender()}}catch(e){}};
-const nfSoon=()=>{clearTimeout(nfT);nfT=setTimeout(()=>{try{nfScan()}catch(e){console.warn(e)}},1200)};
+const nfSoon=()=>{clearTimeout(nfT);nfT=setTimeout(()=>{nfScan().catch(e=>console.warn(e))},1200)};
 claude.use('account').then(a=>{acct=a;claude.use('user').then(u=>u.id()).then(renderMail)});
 $('bkCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));$('bkMsg').textContent='복사했어요. 안전한 곳에 붙여넣어 보관하세요. (암호화되지 않은 원본이에요)'}catch(e){$('bkMsg').textContent='이 화면에서는 복사가 막혔어요.'}};
 function textSheet(title,label,onOk){
