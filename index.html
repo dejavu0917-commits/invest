@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261224162501">
+<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261224170501">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0f1114">
@@ -467,7 +467,7 @@ window.claude=(function(){
   async function logout(){try{if(TOKEN)await call('api_logout',TOKEN)}catch(e){}if(ME)ls('k_'+ME.email,null);ls('tok',null);ls('me_cache',null);ls('pend',null);ls('poll_cache',null);ls('poll_at',null);location.reload()}
   // 인터넷이 끊겨 저장하지 못한 내용(암호문)이 이 기기에 남아 있으면 그걸로 열고 이어서 저장해요. 그 사이 다른 기기에서 바뀌었으면 서버 내용을 써요
   async function openPlain(blob){const p=await unseal(blob);let q=null;try{q=JSON.parse(ls('pend')||'null')}catch(e){}if(!q||q.email!==ME.email)return p;
-    if(q.base!==blob){ls('pend',null);window.__pendLost=true;return p}try{const u=await unseal(q.blob);window.__pendSave=true;return u}catch(e){ls('pend',null);return p}}
+    if(q.base!==blob){ls('pend',null);window.__pendLost=q.u!==0;return p}try{const u=await unseal(q.blob);window.__pendSave=q.u===undefined?'old':q.u?'user':'auto';return u}catch(e){ls('pend',null);return p}}
   async function start(){
     TOKEN=ls('tok');if(!TOKEN)return gLogin();
     let quick=null;try{quick=JSON.parse(ls('me_cache')||'null')}catch(e){}
@@ -530,7 +530,7 @@ window.claude=(function(){
   // 저장은 한 번에 하나씩만 하고, 이 기기가 보낸 저장본(own)은 다른 기기 것으로 착각하지 않아요
   let own=null,putting=0,putQ=Promise.resolve();
   const notMine=r=>!!(r&&r.status==='approved'&&r.blob&&r.blob!==ME.blob&&r.blob!==own);
-  function put(path,d){if(!/\/portfolio$/.test(path))return put1(path,d);putting++;const p=putQ.then(()=>put1(path,d)).then(x=>{ls('pend',null);return x},async e=>{if(e&&(e.code==='server'||e.code==='auth')&&!/OLD_VERSION/.test(e.message||'')){try{ls('pend',JSON.stringify({email:ME.email,base:ME.blob||'',blob:await seal(JSON.stringify(d))}))}catch(x){}if(e.code==='auth')setTimeout(start,300)}throw e});putQ=p.catch(()=>{});return p.finally(()=>{putting--})}
+  function put(path,d){if(!/\/portfolio$/.test(path))return put1(path,d);putting++;const p=putQ.then(()=>put1(path,d)).then(x=>{ls('pend',null);return x},async e=>{if(e&&(e.code==='server'||e.code==='auth')&&!/OLD_VERSION/.test(e.message||'')){try{ls('pend',JSON.stringify({email:ME.email,u:window.__userDirty?1:0,base:ME.blob||'',blob:await seal(JSON.stringify(d))}))}catch(x){}if(e.code==='auth')setTimeout(start,300)}throw e});putQ=p.catch(()=>{});return p.finally(()=>{putting--})}
   async function put1(path,d){
     if(path==='config/watch'){const n=(d.codes||[]).filter(c=>/^\d{6}$/.test(c));const add=n.some(c=>codes.indexOf(c)<0);codes=n;if(add){setTimeout(()=>{try{live(true)}catch(e){}},500);setTimeout(refresh,4000)}return}
     if(/\/portfolio$/.test(path)){await ready;
@@ -539,7 +539,8 @@ window.claude=(function(){
       const base=window.__forceSave?null:ME&&ME.blob?ME.blob.slice(-24):'';
       window.__forceSave=false;plain=JSON.stringify(d);const blob=await seal(plain);let share={};try{share=window.__share?window.__share():{}}catch(e){}
       own=blob;try{await call('api_save',TOKEN,blob,allCodes(),share,BUILD,base)}catch(x){if(!/CONFLICT/.test(x.message||''))throw x;own=null;const e=new Error('conflict');e.code='conflict';e.remote=await call('api_load',TOKEN);throw e}ME.blob=blob;try{ls('me_cache',JSON.stringify(ME))}catch(e){}}}
-  window.__adoptRemote=async(r,quiet)=>{ME=r;try{ls('me_cache',JSON.stringify(r))}catch(e){}
+  window.__peek=async r=>{try{const o=JSON.parse(await unseal(r.blob));return o&&typeof o.json==='string'?JSON.parse(o.json):o}catch(e){return null}};
+  window.__adoptRemote=async(r,quiet)=>{ME=r;ls('pend',null);try{ls('me_cache',JSON.stringify(r))}catch(e){}
     // 다시 시작 화면을 띄우지 않고 그 자리에서 다른 기기 내용으로 바꿔요
     // 저장 형식은 {json:'…', at}이라 안의 내용을 꺼내야 해요. 못 바꿨으면 옛 화면으로 남아 덮어쓰지 않게 새로 열어요
     try{plain=await unseal(r.blob);const o=JSON.parse(plain),d=o&&typeof o.json==='string'?JSON.parse(o.json):o;if(window.__applyRemote&&window.__applyRemote(d,quiet))return}catch(e){}
@@ -684,12 +685,15 @@ function save(auto){
   saveTimer=window.__saveT=setTimeout(saveNow,500);
 }
 let saveBad=false;
+// 시세·평가 기록처럼 앱이 알아서 남기는 것을 빼고, 사용자가 넣은 내용이 같은지 봐요
+const userPart=o=>{const {snaps,daily,lastCapture,example,...x}=o||{};return JSON.stringify([Object.keys(x).filter(k=>k!=='stocks').sort().map(k=>[k,x[k]]),(x.stocks||[]).map(({prices,...t})=>Object.keys(t).sort().map(k=>[k,t[k]])).sort((a,b)=>JSON.stringify(a)<JSON.stringify(b)?-1:1)])};
+const sameUser=(a,b)=>{try{return !!(b&&b.stocks)&&userPart(a)===userPart(b)}catch(e){return false}};
 async function saveNow(){
     clearTimeout(saveTimer);saveTimer=null;
     if(!docRef){$('saved').textContent='이 기기에만 저장됨';return}
     if(!booted)return;
     const seq=saveSeq;try{await docRef.set({json:JSON.stringify(S),at:Date.now()});saveBad=false;if(seq===saveSeq){window.__dirty=false;window.__userDirty=false}$('saved').textContent='암호화해서 저장됨 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}
-    catch(e){if(e&&/OLD_VERSION/.test(e.message||'')){$('saved').textContent='옛 버전이라 저장하지 않았어요';window.__oldVersion(!!window.__userDirty);return}if(e&&e.code==='conflict'){if(!window.__userDirty&&e.remote){window.__dirty=false;window.__adoptRemote(e.remote,true);return}$('saved').textContent='다른 기기에서 바뀐 내용이 있어 저장을 멈췄어요';window.__conflict(e.remote);return}saveBad=true;$('saved').textContent='아직 저장하지 못했어요. 이 기기에 남겨 뒀고, 연결되면 다시 저장해요.'}
+    catch(e){if(e&&/OLD_VERSION/.test(e.message||'')){$('saved').textContent='옛 버전이라 저장하지 않았어요';window.__oldVersion(!!window.__userDirty);return}if(e&&e.code==='conflict'){if(e.remote&&(!window.__userDirty||window.__pendOld&&sameUser(S,await window.__peek(e.remote)))){window.__pendOld=false;window.__userDirty=false;window.__dirty=false;window.__adoptRemote(e.remote,true);return}$('saved').textContent='다른 기기에서 바뀐 내용이 있어 저장을 멈췄어요';window.__conflict(e.remote);return}saveBad=true;$('saved').textContent='아직 저장하지 못했어요. 이 기기에 남겨 뒀고, 연결되면 다시 저장해요.'}
 }
 const saveAgain=()=>{if(saveBad&&window.__dirty&&!document.hidden&&!$('oldV')&&!document.querySelector('#sheetHost .sheet'))saveNow()};
 window.addEventListener('online',()=>setTimeout(saveAgain,800));setInterval(saveAgain,30000);
@@ -707,7 +711,7 @@ async function boot(){
       else if(loc&&!loc.example){booted=true;save(true)}
       booted=true;
       $('saved').textContent=S.example?'':window.__pendLost?'인터넷이 끊겼을 때 바꾼 내용은, 그 뒤 다른 기기에서 바뀐 내용이 있어 반영하지 않았어요':'암호화해서 저장됨';
-      if(window.__pendSave&&!S.example){window.__pendSave=false;save()}
+      if(window.__pendSave&&!S.example){const k=window.__pendSave;window.__pendSave=false;window.__pendOld=k==='old';save(k==='auto')}
     } else $('saved').textContent='로그인하면 계정에 저장돼요. 지금은 이 기기에만 저장돼요.';
   }catch(e){$('saved').textContent='이 기기에만 저장됨'}
 }
