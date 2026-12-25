@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261225174609">
+<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261225175057">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0f1114">
@@ -1752,7 +1752,7 @@ function myStk(R,G){const a=G.A.d>=MYLOG?G.A:R.find(r=>r.d>=MYLOG),Z=G.Z;if(!a||
 let myP='m',myM='',myT='cal',myD='';
 const mAdd=(m,n)=>{const x=new Date(+m.slice(0,4),+m.slice(5)-1+n,1);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')},myS=v=>(v>0?'+':'')+won(v),
   mySh=v=>{const a=Math.abs(v),g=v>0?'+':v<0?'-':'',f=(n,u)=>g+(n>=100?Math.round(n):Math.round(n*10)/10)+u;return a>=99999500?f(a/1e8,'억'):a>=1e4?f(a/1e4,'만'):g+a.toLocaleString('ko-KR')},
-  myPc=x=>x==null||!isFinite(x)?'—':(x>0?'+':'')+(x*100).toFixed(1)+'%';
+  myPc=x=>x==null||!isFinite(x)?'—':!x?'0%':(x>0?'+':'')+(x*100).toFixed(Math.abs(x)<.001?2:1)+'%';
 function myCard(){const R=myRecs();if(!R.length)return '';const tm=bkD(today()).slice(0,7),m=myM||tm,fm=R[0].b.slice(0,7),mon=myP==='m',yr=tm.slice(0,4),rg=mon?[m+'-01',m+'-31']:myP==='y'?[yr+'-01-01',yr+'-12-31']:['','9'],G=myStat(R,rg[0],rg[1]),mL=x=>(x.slice(0,4)===yr?'':x.slice(2,4)+'년 ')+(+x.slice(5))+'월',md=d=>(d.slice(0,4)===yr?'':d.slice(2,4)+'.')+mdDay(d);
   const chip=(k,l,on)=>`<button type="button" data-my="${k}" class="${on?'on':''}" aria-pressed="${on}">${l}</button>`,C=v=>`class="num ${cls(v)}"`;
   let h=`<div class="card" id="myC"><h3>내 성적</h3><div class="seg" role="group" aria-label="기간">${chip('now','이번 달',mon&&m===tm)}${chip('last','지난달',mon&&m===mAdd(tm,-1))}${chip('year','올해',myP==='y')}${chip('all','전체',myP==='a')}</div>`;
@@ -1761,7 +1761,7 @@ function myCard(){const R=myRecs();if(!R.length)return '';const tm=bkD(today()).
   if(G.one)return h+`<div class="sub myX">기록이 하루 더 쌓이면 보여 드려요.</div></div>`;
   const row=(l,v,x,s)=>`<div class="myR"><span>${l}${x?` <small>${x}</small>`:''}</span><b ${s?C(v):'class="num"'}>${amt(s?myS(v):won(v))}</b></div>`,late=G.Z.live,fst=G.A===R[0];
   h+=`<div class="myW"><div class="myL"><div class="myE"><span>번 돈</span><b ${C(G.earn)}>${HID?'':myS(G.earn)+' '}${HID?myPc(G.ret):'('+myPc(G.ret)+')'}</b><small>${G.ret==null?'굴린 돈이 0원 이하라 수익률은 계산하지 않아요':'돈을 넣은 시점을 반영한 수익률'}</small></div>
-  ${row('시작 금액',G.A.v,md(G.A.d)+(fst?'부터':''))}${row('넣고 뺀 돈',G.flow,'',1).replace(/class="num (up|down|mute)"/,'class="num"')}${row('주가·환율·매매',G.mkt,'',1)}${row('받은 돈',G.recv,'분배금·배당·이자',1)}${row('수수료·세금',-G.cost,'',1)}<div class="myZ">${row(late?'지금 금액':'마지막 금액',G.Z.v,late?'':md(G.Z.d))}</div>${myP==='a'&&G.A.v!==G.A.paid?`<div class="myB">${row('기록 전 손익',G.A.v-G.A.paid,md(G.A.d)+' 전',1)}</div>`:''}`;
+  ${row('시작 금액',G.A.v,md(G.A.d)+(fst?'부터':''))}${row('넣고 뺀 돈',G.flow,'',1).replace(/class="num (up|down|mute)"/,'class="num"')}${row('주가·환율·매매',G.mkt,'',1)}${row('받은 돈',G.recv,'분배금·배당·이자',1)}${row('수수료·세금',0-G.cost,'',1)}<div class="myZ">${row(late?'지금 금액':'마지막 금액',G.Z.v,late?'':md(G.Z.d))}</div>${myP==='a'&&G.A.v!==G.A.paid?`<div class="myB">${row('기록 전 손익',G.A.v-G.A.paid,md(G.A.d)+' 전',1)}</div>`:''}`;
   const N=[];if(G.later)N.push(`확인할 돈 ${G.later}건에 따라 달라질 수 있어요. 지금은 넣고 뺀 돈으로 봤어요.<button type="button" class="setb" data-cel>확인할 돈 ${G.later}건</button>`);
   if(G.A.d<MYCE)N.push('12/25 전에 받은 분배금·이자는 넣은 돈으로 기록됐을 수 있어요.');
   if(S.stocks.some(x=>isUsd(x))||Object.values(S.cashUsd||{}).some(v=>+v>0)){if(G.St.some(x=>x.no))N.push('12/25까지의 기록은 환율로 바뀐 금액이 넣고 뺀 돈에 섞여 있을 수 있어요.');if(Math.abs(G.fx)>=1)N.push('환율만 바뀐 것은 넣고 뺀 돈으로 보지 않아요. 그래서 홈의 전체 수익 변화와 조금 다를 수 있어요.')}
