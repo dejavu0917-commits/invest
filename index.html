@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261225122851">
+<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261225124006">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0f1114">
@@ -997,8 +997,8 @@ function bkItems(){const o={},put=(k,v)=>{o[k]=bkH(JSON.stringify(v))},A=x=>Arra
 function bkState(){const d=S&&S.bkAt;if(!d)return {n:null,c:0};const n=Math.max(0,dDays(d,today())),z=S.bkSum;let c=0;
   if(z&&typeof z==='object'){const o=bkItems();new Set(Object.keys(o).concat(Object.keys(z))).forEach(k=>{if(o[k]!==z[k])c++})}
   else c=['sells','buys'].reduce((a,k)=>a+(Array.isArray(S[k])?S[k]:[]).filter(x=>String(x.d||x.date||'')>d).length,0); // 예전에 받은 백업은 그 뒤 매매 기록만 세요
-  return {n,c}}
-const bkTxt=b=>'마지막 백업 '+(b.n===0?'오늘':b.n+'일 전')+' · 이후 변경 '+(b.c?b.c+'건':'없음');
+  return {n,c,un:!(z&&typeof z==='object')}}
+const bkTxt=b=>'마지막 백업 '+(b.n===0?'오늘':b.n+'일 전')+(b.un?(b.c?' · 이후 매매 기록 '+b.c+'건':''):' · 이후 변경 '+(b.c?b.c+'건':'없음'));
 function todoAll(){if(S.example)return [];const out=[];
   posKeys().forEach(k=>{const L=lotsOf(k),mul=L.length>1,e=earnOf((posOf(k)||{}).code),ern=e&&(e.soon||e.dd<=3)&&!tdHidden(k,'earn',0,e.id)?{r:'earn',t:earnTxt(e),id:e.id}:null;
     L.forEach(s=>{if(/krw|usk/.test(avgIssue(s)))return;const v=verdictOf(s),p=v.p,ret=p.ret*100,rs=[],so=stopInfo(p),kk=lotKey(s),hd=mul?lotNm(s)+' '+qtyTx(s.qty)+' '+retTxt(p.ret,p.R):'수익률 '+retTxt(p.ret,p.R),sx=so?(mul?'계좌 ':'')+stopTxt(so):'',add=(r,t)=>{if(!tdHidden(kk,r,ret))rs.push({r,t})};
@@ -2466,7 +2466,7 @@ $('pinBtn').onclick=()=>{
     try{await acct.pin(a,{json:JSON.stringify(S),at:Date.now()});close();$('bkMsg').textContent='PIN을 바꿨어요. 다른 기기에서는 새 PIN을 한 번 넣어 주세요.'}
     catch(x){bt.disabled=false;bt.textContent='바꾸기';er.textContent=x&&x.code==='conflict'?'다른 기기에서 바뀐 내용이 있어요. 앱을 새로고침한 뒤 다시 해 주세요. PIN은 그대로예요.':'PIN을 바꾸지 못했어요. '+((x&&x.message)||'')+' 지금은 원래 PIN 그대로예요.'}};
 };
-$('outBtn').onclick=()=>{const host=$('sheetHost'),b=bkState();let lost=!!window.__dirty;try{lost=lost||!!localStorage.getItem('pend')}catch(e){}const own=S.stocks.length||(S.sells||[]).length||wl().length,need=!S.example&&own&&(lost||b.n==null||b.c>0);
+$('outBtn').onclick=()=>{const host=$('sheetHost'),b=bkState();let lost=!!window.__dirty;try{lost=lost||!!localStorage.getItem('pend')}catch(e){}const own=S.stocks.length||(S.sells||[]).length||wl().length,need=!S.example&&own&&(lost||b.n==null||b.c>0||b.un);
   host.innerHTML=`<div class="sheet"><form onsubmit="return false"><h3>로그아웃할까요?</h3><div class="lgt">${lost?'<b class="up">아직 서버에 저장되지 않은 내용이 있어요. 백업하지 않은 내용은 복구할 수 없어요.</b>':'서버에 저장된 내용은 그대로예요. 다시 로그인해서 PIN을 넣으면 이어서 볼 수 있어요.'}${need&&!lost?`<div class="sub">${b.n==null?'백업 파일을 받은 적이 없어요.':esc(bkTxt(b))+'.'} PIN을 잊으면, 백업하지 않은 내용은 복구할 수 없어요.</div>`:''}</div>${need?'<button type="button" class="setb" data-bk1>먼저 백업하기</button><div class="sub" role="status" data-m></div>':''}<div class="acts cmpa"><button type="button" data-x data-af>취소</button><button type="button" class="pri" data-ok>로그아웃</button></div></form></div>`;
   const close=()=>host.innerHTML='';host.querySelector('[data-x]').onclick=close;host.querySelector('.sheet').onclick=e=>{if(e.target.classList.contains('sheet'))close()};
   const k=host.querySelector('[data-bk1]');if(k)k.onclick=()=>{$('bkFile').click();host.querySelector('[data-m]').textContent=$('bkMsg').textContent};
