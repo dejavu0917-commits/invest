@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261226111459">
+<html lang="ko"><head><meta charset="utf-8"><script>try{if(sessionStorage.getItem("opened1"))document.documentElement.classList.add("warm")}catch(e){}</script><meta name="build" content="20261226112319">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0f1114">
@@ -2736,7 +2736,7 @@ function nfRender(){
   $('nfCnt').textContent=L.length?'최근 '+L.length+'개':'';
   if(!L.length){el.innerHTML='<div class="nfe"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg><b>아직 알림이 없어요</b><div class="sub">'+(S.example?'내 종목을 넣으면 여기에 알림이 쌓여요.':'보유 종목이 익절선·손절선에 닿거나 하루 ±8% 넘게 움직이면 여기에 남아요. 주간 요약과 캡처할 때도 알려 드려요.')+'</div></div>';return}
   let h='',d='';(nfAll?L:L.slice(0,20)).forEach(x=>{const k=NFK[x.k]||NFK.alerts,day=nfDay(x.at);if(day!==d){d=day;h+='<div class="nfd">'+day+'</div>'}
-    h+='<button type="button" class="nfi'+(x.at>mark?' new':'')+'" data-nf="'+k[2]+'" data-nk="'+esc(nfKey(x))+'"><span class="nfx"><svg class="ic s" aria-hidden="true"><use href="#i-'+(k[0]==='trending-up'&&/손절|급락/.test(x.t)?'trending-down':k[0])+'"/></svg></span><span class="nfb"><b>'+esc(x.t)+(x.at>mark?'<i class="nfn" aria-label="안 읽음"></i>':'')+'</b><span>'+esc(x.x||'')+'</span><small>'+k[1]+' · '+new Date(x.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+(x.m?' · 메일로도 보냄':'')+'</small></span></button>'});
+    h+='<button type="button" class="nfi'+(x.at>mark?' new':'')+'" data-nf="'+k[2]+'" data-nk="'+esc(nfKey(x))+'"><span class="nfx"><svg class="ic s" aria-hidden="true"><use href="#i-'+(k[0]==='trending-up'&&/손절|급락/.test(x.t)?'trending-down':k[0])+'"/></svg></span><span class="nfb"><b>'+esc(x.t)+(x.at>mark?'<i class="nfn" aria-label="안 읽음"></i>':'')+'</b><span>'+esc(x.x||'')+'</span><small>'+k[1]+' · '+new Date(x.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+(x.m&&x.k!=='picks'?' · 메일로도 보냄':'')+'</small></span></button>'});
   if(!nfAll&&L.length>20)h+='<button type="button" id="nfMore" style="width:100%;margin-top:10px">이전 알림 '+(L.length-20)+'개 더 보기</button>';
   el.innerHTML=h;el.querySelectorAll('[data-nf]').forEach(b=>b.onclick=()=>{if(b.dataset.nk)return openStock(b.dataset.nk);if(b.dataset.nf==='pick')wkTab('rec');if(b.dataset.nf==='home')return window.__hmShow('trend');window.__goTab(b.dataset.nf)});const mb=$('nfMore');if(mb)mb.onclick=()=>{nfAll=true;nfRender()};
 }
